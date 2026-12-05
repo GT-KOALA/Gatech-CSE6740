@@ -49,16 +49,18 @@ If we know the true value $V^\pi(s)$ for every state we visit. Then this is an o
 Then we can calculate:
 
 **Mean squared error (MSE) loss:**
+
 $$J(w) = \frac{1}{2}\sum_{s\sim\pi}\Big(\underbrace{V^\pi(s)}_{\text{target } y} - \underbrace{V(s;w)}_{\text{prediction}}\Big)^2$$
 
 and **Gradient:**
+
 $$\nabla_w J(w) = \sum_{s\sim\pi} \underbrace{-\big(y - V(s;w)\big)\,\nabla_w V(s;w)}_{\Delta w}$$
 
 - $\big(y - V(s;w)\big)$ is the error that tells us how wrong the prediction is, and in which direction.
 - $\nabla_w V(s;w)$ tells us which weights (and directions) in weight space affected the prediction the most.
 A gradient-descent step will be $w \leftarrow w - \alpha\Delta w = w + \alpha\big(y - V(s;w)\big)\nabla_w V(s;w)$.
 
-In RL, there is no supervisor. So $V^\pi$ is what we are trying to learn, and all we have are experience samples.
+In RL, there is no supervisor. So $V^\pi$ is what we are trying to learn, and we only have experience samples.
 
 #### Constructing the target from samples: MC vs TD
 We observe a trajectory of samples $S_t, A_t, R_t, S_{t+1}, \dots$. We can use it as a proxy to approximate the V function. We replace the unknown target $y = V^\pi(S_t)$ with something we can compute from those samples.
