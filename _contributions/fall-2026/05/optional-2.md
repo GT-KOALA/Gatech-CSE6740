@@ -91,7 +91,7 @@ print(pca.explained_variance_ratio_, pca.explained_variance_ratio_.sum())
 
 
 
-The first two components carry 36.20% and 19.21% of the total variance, 55.41% together. Nearly half the variance is discarded, so it must be noted that the two-dimensional picture is just a projection of the data. We fit the GMM in this two-dimensional space mainly as a visualization choice: it lets us draw each component and its covariance directly on top of the data. It also reduces the estimation burden. In the original 13-dimensional standardized space, each full covariance matrix has $13 \cdot 14 / 2 = 91$ free parameters, so three components would need $273$ covariance parameters estimated from only $178$ samples. A fit there is still possible, particularly with covariance regularization, but the estimates would be noisier and the covariance matrices closer to singular which makes the run more prone to numerical problems.
+The first two components carry 36.20% and 19.21% of the total variance, 55.41% together. Nearly half the variance is discarded, so it must be noted that the two-dimensional picture is just a projection of the data. We fit the GMM in this two-dimensional space mainly as a visualization choice: it lets us draw each component and its covariance directly on top of the data. It also reduces the estimation burden. In the original 13-dimensional standardized space, each full covariance matrix has $$13 \cdot 14 / 2 = 91$$ free parameters, so three components would need $$273$$ covariance parameters estimated from only $$178$$ samples. A fit there is still possible, particularly with covariance regularization, but the estimates would be noisier and the covariance matrices closer to singular which makes the run more prone to numerical problems.
 
 
 
@@ -107,7 +107,7 @@ For the three component Gaussian Mixture implementation, note we have the follow
 | means $$\mu_k$$ | $$K \times d$$ | none | $$Kd$$ |
 | covariances $$\Sigma_k$$ | $$K \times d \times d$$ | symmetric positive definite | $$K \, d(d+1)/2$$ |
 
-There are $17$ free parameters here, which is a much more comfortable ratio for the $178$ data points. EM never decreases the observed-data log-likelihood, but it is not guaranteed to reach a local maximum: it converges to a stationary point, which can in principle be a saddle point. The starting values therefore determine which solution, or stationary point, the run approaches.
+There are $$17$$ free parameters here, which is a much more comfortable ratio for the $$178$$ data points. EM never decreases the observed-data log-likelihood, but it is not guaranteed to reach a local maximum: it converges to a stationary point, which can in principle be a saddle point. The starting values therefore determine which solution, or stationary point, the run approaches.
 
 
 ```python
@@ -159,7 +159,7 @@ $$\pi_k = \frac{\sum_i \tau_k^i}{n}, \qquad \mu_k = \frac{\sum_i \tau_k^i x^i}{\
 In code `Nk` is the shared denominator $$\sum_i \tau_k^i$$. These three lines are the closed-form
 maximizers of the analytical lower bound,
  
-$$l(\theta; D, \tau) = \sum_{i=1}^{n}\sum_{k=1}^{K} \tau_k^i \left[\log \pi_k - \frac{1}{2}\left(x^i - \mu_k\right)^\top \Sigma_k^{-1}\left(x^i - \mu_k\right) - \frac{1}{2}\log|\Sigma_k| - c\right] + H(q)$$
+$$l(\theta; D, \tau) = \sum_{i=1}^{n}\sum_{k=1}^{K} \tau_k^i \left[\log \pi_k - \frac{1}{2}\left(x^i - \mu_k\right)^\top \Sigma_k^{-1}\left(x^i - \mu_k\right) - \frac{1}{2}\log\vert\Sigma_k\vert - c\right] + H(q)$$
  
 so `m_step` performs $$\theta^{t+1} = \arg\max_\theta l(\theta, D; q)$$.
  
@@ -225,7 +225,7 @@ responsibility concentrates on very few or near-collinear points. Since $$\Sigma
 inversion directly fails, and the unregularized likelihood diverges to $$+\infty$$ as the component
 collapses onto a single point. Limiting every eigenvalue at $$\varepsilon$$ from below prevents both.
 
-For initialization, random data points as means are fully explicit, but this seed puts two of three means in the same region, so k-means initialization could converge faster and more consistently. For numerical stability, the Cholesky factorization replaces the explicit $$\Sigma_k^{-1}$$ and $$|\Sigma_k|$$ above, and the E-step ratio is a logsumexp subtraction, so no exponential is ever formed at full scale.
+For initialization, random data points as means are fully explicit, but this seed puts two of three means in the same region, so k-means initialization could converge faster and more consistently. For numerical stability, the Cholesky factorization replaces the explicit $$\Sigma_k^{-1}$$ and $$\vert\Sigma_k\vert$$ above, and the E-step ratio is a logsumexp subtraction, so no exponential is ever formed at full scale.
  
 **Convergence test** 
 
