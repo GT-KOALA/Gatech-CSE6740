@@ -16,7 +16,7 @@ issue: 87
   When there are too many states to store a value table, we learn a parameterized function $f (s; w)$ instead and train it with gradient descent (GD), like a regression problem. The difference from standard regression is that we must construct the labels ourselves from experience.
 
 ### _Introduction_: 
-  In the last few lectures, we talked about policy evaluation and policy iteration to learn the action-value (Q) and state-value (V) functions. In practice, we might have a large number of or continuous states and actions that we can't represent in tables, which can be problematic for model-free learning. So we don't need to maintain a table for RL with models; we can just maintain the functions. 
+  In the last few lectures, we talked about policy evaluation and policy iteration to learn the action-value (Q) and state-value (V) functions. In practice, we might have a large number of or continuous states and actions that we can't represent in tables, which can be problematic for model-free learning. So we don't need to maintain a table for deep RL; we can just maintain the functions. We learn a parameterized function, $V(s;w)$ or $Q(s,a;w)$, such as a linear model or a neural network. This is still model-free: we update $w$ from sampled transitions $(S_t, A_t, R_t, S_{t+1})$ and never need to know or learn the environment's transition probabilities $P(s' \mid s,a)$.
 
 ## _Function approximators_:
 We replace the table with a parameterized function:
@@ -86,6 +86,12 @@ $$\delta_t = R_t + \gamma V(S_{t+1};w) - V(S_t;w)$$
 
 - Using our own estimate inside the target is called **bootstrapping**.
 
+**Semi-gradient update:** The TD target $y = R_t + \gamma V(S_{t+1};w)$ also depends on $w$. When computing $\Delta w$, we hold the target fixed (treat it as a constant label) and differentiate only the prediction $V(S_t;w)$. So the TD update is a **semi-gradient**, not the full gradient of the squared TD error. The full gradient would also differentiate through the target:
+
+$$\nabla_w \tfrac{1}{2}\delta_t^2 = \delta_t\big(\gamma\,\nabla_w V(S_{t+1};w) - \nabla_w V(S_t;w)\big)$$
+
+The semi-gradient update drops the $\gamma\,\delta_t\,\nabla_w V(S_{t+1};w)$ term, which leaves $\Delta w = -\delta_t\,\nabla_w V(S_t;w)$ as above. This is the standard TD update, and DQN later makes the "hold the target fixed" idea explicit by computing the target with frozen parameters $w^{old}$.
+
 Comparing the 2: 
 
 |                     | MC                              | TD                                      |
@@ -116,6 +122,8 @@ $$\Delta w = -\big(G_t - Q(S_t,A_t;w)\big)\,\nabla_w Q(S_t,A_t;w)$$
 
 $$\Delta w = -\big(R_t + \gamma Q(S_{t+1},A_{t+1};w) - Q(S_t,A_t;w)\big)\,\nabla_w Q(S_t,A_t;w)$$
 
+As with $V$, the TD target $R_t + \gamma Q(S_{t+1}, A_{t+1};w)$ depends on $w$ but is held fixed when differentiating, so this is also a semi-gradient update. With $\delta_t = R_t + \gamma Q(S_{t+1},A_{t+1};w) - Q(S_t,A_t;w)$, the full gradient of $\tfrac{1}{2}\delta_t^2$ would include an extra $\gamma\,\delta_t\,\nabla_w Q(S_{t+1},A_{t+1};w)$ term, which we drop.
+
 ## _Gradient TD learning algorithm_:
 
 Pick a function approximator $V(s; w)$ or $Q(s, a; w)$, and initialize $w$
@@ -140,7 +148,7 @@ We use the same recipe as policy evaluation. It alternates between two steps (se
 
 $$\pi(a \mid s) =
 \begin{cases}
-1 - \epsilon + \dfrac{\epsilon}{\lvert\mathcal{A}\rvert}, & \text{if } a = \arg\max_{a'} Q(s,a';w) \\[3mm]
+1 - \epsilon + \dfrac{\epsilon}{\lvert\mathcal{A}\rvert}, & \text{if } a = \arg\max_{a'} Q(s,a';w) \\
 \dfrac{\epsilon}{\lvert\mathcal{A}\rvert}, & \text{otherwise}
 \end{cases}$$
 
