@@ -13,7 +13,7 @@ issue: 77
 
 This part covers slides 21–39. Part I builds up to it in two steps. A **Markov chain** $$(\mathcal{S}, \mathcal{P})$$ describes states that move randomly without memory. A **Markov reward process** (MRP) $$(\mathcal{S}, \mathcal{P}, \mathcal{R}, \gamma)$$ adds a reward to each state and a discount factor, and its value function satisfies a linear Bellman equation, $$V = \mathcal{R} + \gamma \mathcal{P} V$$.
 
-Neither of those has an *agent*. In an MRP, things just happen to you. Reinforcement learning is about choosing actions, so the last ingredient is control. Adding actions turns an MRP into a **Markov decision process** (MDP), which is the mathematical model behind almost every RL algorithm. This part defines MDPs and policies (slides 21–26) and the two value functions $$V^\pi$$ and $$Q^\pi$$ (slides 27–28). It then derives the **Bellman expectation equation**, which evaluates a fixed policy (slides 29–34), and the **Bellman optimality equation**, which characterizes the best policy (slides 35–39). Everything is checked on the slide's Student MDP. The notes close with the in-class discussion of deterministic versus stochastic policies and exploration.
+Neither of those has an *agent*. In an MRP, things just happen to you. Reinforcement learning is about choosing actions, so the last ingredient is control. Adding actions turns an MRP into a **Markov decision process** (MDP), which is the mathematical model behind almost every RL algorithm. This part defines MDPs and policies (slides 21–26) and the two value functions $$V^\pi$$ and $$Q^\pi$$ (slides 27–28). It then derives the **Bellman expectation equation**, which evaluates a fixed policy (slides 29–34), and the **Bellman optimality equation**, which characterizes the best policy (slides 35–39). Everything is checked on the slide's Student MDP. The notes close with a short look at deterministic versus stochastic policies and exploration.
 
 **Notation.** As in Part I, $$S_t$$, $$A_t$$, $$R_t$$ are the state, action, and reward at time $$t$$, and the return is $$G_t = \sum_{k=0}^{\infty} \gamma^k R_{t+k}$$ with $$\gamma \in [0, 1)$$. Probabilities conditioned on something are written $$\Pr(\,\cdot \mid \cdot\,)$$. We assume finite state and action spaces throughout, so all sums are finite. Many textbooks write the transition function as $$P(s' \mid s, a)$$ and the reward as $$r(s, a)$$. These are the same objects as the slides' $$\mathcal{P}(s, a, s')$$ and $$\mathcal{R}(s, a)$$, and these notes follow the slides.
 
@@ -41,7 +41,7 @@ $$
 \Pr(S_{t+1} = s' \mid S_t, A_t, S_{t-1}, A_{t-1}, \dots, S_1, A_1) = \Pr(S_{t+1} = s' \mid S_t, A_t).
 $$
 
-As stressed in lecture, "memoryless" does **not** mean that the state carries no information about the past. It means the state is a *sufficient summary* of the past: everything in the history that matters for the future has already been folded into $$S_t$$. Lunar Lander is a good illustration. Its 8-dimensional state includes the lander's velocities as well as its position. Position alone would not be Markov, because you would need the previous positions to tell which way the lander is moving. With the velocities included, the history adds nothing. Choosing a state that makes the Markov property hold is part of modeling a problem as an MDP.
+Slide 11 describes "Markovian" as *memoryless*: what happened in the past does not matter, only what you have now. That does **not** mean the state carries no information about the past. It means the state is a *sufficient summary* of the past: everything in the history that matters for the future has already been folded into $$S_t$$. Lunar Lander is a good illustration. Its 8-dimensional state includes the lander's velocities as well as its position. Position alone would not be Markov, because you would need the previous positions to tell which way the lander is moving. With the velocities included, the history adds nothing. Choosing a state that makes the Markov property hold is part of modeling a problem as an MDP.
 
 ## 2. Two examples (slides 23–24)
 
@@ -332,7 +332,7 @@ Two sanity checks on the reading of the diagram:
 
 ## 8. Deterministic versus stochastic policies, and exploration
 
-The lecture closed with a discussion of when a policy should be random. Two different kinds of randomness are easy to mix up:
+Slide 25 defines a policy as a probability distribution over actions, which raises a natural question: when should a policy actually be random? Two different kinds of randomness are easy to mix up:
 
 - **Policy randomness**, $$\pi(a \mid s)$$: the *agent* randomizes over which action to take.
 - **Environment randomness**, $$\mathcal{P}(s, a, \cdot)$$: the *world* randomizes over where an action leads.
@@ -346,7 +346,7 @@ They are independent of each other. The deterministic policy "never drink coffee
 - **Exploit:** act on the current best estimate to collect reward now.
 - **Explore:** try actions that currently look worse, to improve the estimates and possibly find something better later.
 
-A simple and common compromise is the **$$\varepsilon$$-greedy** policy: take the greedy action with probability $$1 - \varepsilon$$, and a uniformly random action with probability $$\varepsilon$$. A typical pattern, as discussed in class, is to use a stochastic policy *during training* for exploration and then to deploy the deterministic greedy policy *at evaluation time*, when the goal is simply to maximize expected return.
+A simple and common compromise is the **$$\varepsilon$$-greedy** policy: take the greedy action with probability $$1 - \varepsilon$$, and a uniformly random action with probability $$\varepsilon$$. A common pattern in practice is to use a stochastic policy *during training* for exploration and then to deploy the deterministic greedy policy *at evaluation time*, when the goal is simply to maximize expected return.
 
 **Where this goes next.** The objects in this lecture organize the main families of RL methods:
 
