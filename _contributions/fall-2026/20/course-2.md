@@ -110,7 +110,7 @@ It helps to keep several kinds of cost apart. **Asymptotically, LoRA changes not
 
 LoRA can be attached to any linear layer. Slide 22 shows two places:
 
-- **Attention:** adapters $$\Delta W_q$$ and $$\Delta W_v$$ beside the query and value projections. In the diagram, $$W_k$$ has no adapter, but nothing prevents adapting it too. As mentioned in class, any of the query, key, and value projections can be adapted. Adapting $$W_q$$ and $$W_v$$ is the main configuration in the original LoRA paper, which found that spreading a fixed budget over $$W_q$$ and $$W_v$$ worked better than putting a larger rank on one matrix. It is also PEFT's default for Qwen models (Section 7).
+- **Attention:** adapters $$\Delta W_q$$ and $$\Delta W_v$$ beside the query and value projections. In the diagram, $$W_k$$ has no adapter. Other layers can be adapted too: the code on slide 24 lets you list them in `target_modules` (its comment reads `["q_proj", "v_proj", ...]`). Adapting $$W_q$$ and $$W_v$$ is the main configuration in the original LoRA paper, which found that spreading a fixed budget over $$W_q$$ and $$W_v$$ worked better than putting a larger rank on one matrix. It is also PEFT's default for Qwen models (Section 7).
 - **MLP:** adapters $$\Delta W_1$$ and $$\Delta W_2$$ beside the two fully connected layers around the ReLU.
 
 In practice many recipes now attach adapters to *every* linear layer in each block, which costs more parameters but often adapts better. Modern models such as Qwen3 also replace the two-matrix ReLU MLP with a gated MLP that has three matrices (gate, up, down), so "all linear layers" means seven matrices per block.
@@ -188,11 +188,11 @@ $$
 - **INT8:** $$s = 2.68 / 127 \approx 0.0211$$. The first row becomes $$[20, -65, 43, 127]$$, and the largest reconstruction error over the whole matrix is 0.0074. That is tiny compared with the weights themselves.
 - **INT4:** $$s = 2.68 / 7 \approx 0.383$$. The first row becomes $$[1, -4, 2, 7]$$, which reconstructs to $$[0.38, -1.53, 0.77, 2.68]$$. The largest error is now 0.16, so the 15 possible values are visibly coarse.
 
-The integers on the slide are illustrative. With exactly $$s = 0.21$$, a few entries round differently (for example, $$0.90 / 0.21 \approx 4.29$$ rounds to 4, not 5), and the largest value 13 needs more than 4 bits. The idea is the same either way.
+The slide labels its matrix as illustrative and pairs it with an example scale of 0.21, so its integers sketch the idea rather than follow one specific rounding rule. The worked numbers above use the absmax rule, which is why they differ from the slide's. The mechanism is the same: divide by a scale, round to an integer, and multiply back to approximate $$W$$.
 
 Some practical points:
 
-- **The memory savings are large.** For Qwen3-8B's 8.2 B parameters, the weights take about 32.8 GB in FP32, 16.4 GB in BF16, 8.2 GB in INT8, and 4.1 GB in INT4, plus a small overhead for the scales. INT4 is 4× smaller than FP16, which is the slide's "~4x".
+- **The memory savings are large.** For Qwen3-8B's 8.2 B parameters, the weights take about 32.8 GB in FP32, 16.4 GB in BF16, 8.2 GB in INT8, and 4.1 GB in INT4, plus a small overhead for the scales. INT4 is 4× smaller than FP16, which is the slide's "~4x". This is what the slide's third benefit means: the same hardware can hold larger models, or serve a model more cheaply.
 - **One scale per matrix is too coarse in practice.** A single outlier weight inflates $$s$$ for everyone, so real methods use one scale per row or per small group of weights (for example 64 or 128).
 - **Precision is traded for memory.** Fewer bits mean coarser values, as the INT4 example shows. Whether that hurts accuracy depends on the model and the method. Speedups also depend on hardware: integer arithmetic is faster only on GPUs and kernels that support it, which is the slide's "on supported GPUs".
 - **Quantization and LoRA address different costs.** Quantization reduces the *bytes per stored number* (precision). LoRA reduces *how many numbers are trained*. Neither replaces the other. They combine well: QLoRA (Dettmers et al., 2023) stores the frozen base model in 4 bits and trains ordinary LoRA adapters on top, in higher precision. This attacks exactly the term that dominated the slide-23 table, and it made finetuning a 65B-parameter model possible on a single 48 GB GPU.
@@ -229,9 +229,9 @@ For a fixed model, the cache grows **linearly** with context length. A single 32
 
 ## 10. Supervised finetuning (slide 28)
 
-With the tools in place, the training itself is almost anticlimactic. **Supervised finetuning (SFT)** continues training a pretrained model on a task-specific dataset of inputs paired with desired outputs. It uses the same next-token cross-entropy loss as pre-training. A casual example from class: finetune on a corpus of someone's conversations so the model picks up that conversational style.
+With the tools in place, the training itself is almost anticlimactic. **Supervised finetuning (SFT)** continues training a pretrained model on a task-specific dataset of inputs paired with desired outputs. It uses the same next-token cross-entropy loss as pre-training. The picture on slide 28 shows the pipeline: a dataset (here, the course's own website) is fed to a base model, and out comes a finetuned model specialized to that data.
 
-SFT and LoRA answer different questions, so they are not competing choices. **SFT is the training objective and data** (what the model learns from). **LoRA is the parameterization** (which numbers are allowed to change). SFT can update every weight (full finetuning) or only LoRA adapters. In the LoRA case, for a prompt $$x$$ and target response $$y = (y_1, \dots, y_T)$$, the loss is
+SFT and LoRA answer different questions, so they are not competing choices. **SFT is the training objective and data** (what the model learns from). **LoRA is the parameterization** (which numbers are allowed to change). On the slide, SFT trains the LoRA adapters. The same objective could also update every weight (full finetuning), at the memory cost of Section 6. In the LoRA case, for a prompt $$x$$ and target response $$y = (y_1, \dots, y_T)$$, the loss is
 
 $$
 \mathcal{L}(A, B) = -\sum_{t=1}^{T} \log p_{W + BA}\!\left(y_t \mid x,\, y_{\lt t}\right),
