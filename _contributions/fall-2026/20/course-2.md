@@ -85,6 +85,8 @@ There is no $$\partial \mathcal{L} / \partial W$$ to compute or store, because $
 
 **Why should the change be low-rank?** It is a hypothesis, but a well-supported one. Aghajanyan et al. (2021) showed that finetuning a pretrained language model can reach most of its full-finetuning accuracy while optimizing in a random subspace of only a few hundred dimensions. In other words, adapting a good model to a new task needs far fewer degrees of freedom than learning it from scratch. Hu et al. found that LoRA on GPT-3 175B matched or beat full finetuning with ranks as small as 1–8, while cutting the number of trainable parameters by about 10,000 times and GPU memory by about 3 times.
 
+**Low-rank is not the same as sparse.** A *sparse* update changes only a few entries of $$W$$ and leaves the rest at zero change. A *low-rank* update $$BA$$ is generally **dense**: almost every entry of $$W$$ changes. What is restricted is the *structure* of the change, since all of its columns lie in an $$r$$-dimensional subspace. LoRA assumes the second property, not the first.
+
 ## 4. What does LoRA save? (slides 20–21)
 
 Slides 20 and 21 ask the same two questions about standard finetuning and LoRA: what do inference and training cost? Here are the answers for one layer and one token, counting multiply-adds for compute and stored numbers for memory. The training memory column counts the weights, their gradients, and Adam's two moment estimates. It does not count activations, which LoRA barely changes.
@@ -102,11 +104,13 @@ The three things to notice:
 - **Training compute drops by about a third**, not more, because the forward pass and the input gradient still go through the full $$W$$. Only the weight gradient is skipped.
 - **Training memory is where LoRA wins.** Gradients and Adam states now exist only for the $$r(d+k)$$ adapter entries. With $$d = k = 4096$$ and $$r = 8$$, that is $$4 \times 65{,}536$$ numbers instead of $$3 \times 16{,}777{,}216$$ extra numbers per layer.
 
+It helps to keep several kinds of cost apart. **Asymptotically, LoRA changes nothing:** both methods hold $$O(dk)$$ numbers per layer and do $$O(dk)$$ work per token, because the frozen $$W$$ is still stored and still multiplied in every forward pass, and the backward pass still sends gradients back through it. LoRA therefore does **not** remove the compute cost of the base model. What it changes is the **constant factor** on parameter-related memory, from about $$4dk$$ to about $$dk$$. At billions of parameters, constant factors decide whether a job fits on the hardware at all: a factor of 4 is the difference between 128 GB and 32 GB in the next section. Activation memory, which depends on batch size and sequence length, is a separate cost and is not part of either count.
+
 ## 5. Where to put the adapters (slide 22)
 
 LoRA can be attached to any linear layer. Slide 22 shows two places:
 
-- **Attention:** adapters $$\Delta W_q$$ and $$\Delta W_v$$ beside the query and value projections, with $$W_k$$ left alone. This is the main configuration in the original LoRA paper, which found that spreading a fixed budget over $$W_q$$ and $$W_v$$ worked better than putting a larger rank on one matrix.
+- **Attention:** adapters $$\Delta W_q$$ and $$\Delta W_v$$ beside the query and value projections. In the diagram, $$W_k$$ has no adapter, but nothing prevents adapting it too. As mentioned in class, any of the query, key, and value projections can be adapted. Adapting $$W_q$$ and $$W_v$$ is the main configuration in the original LoRA paper, which found that spreading a fixed budget over $$W_q$$ and $$W_v$$ worked better than putting a larger rank on one matrix. It is also PEFT's default for Qwen models (Section 7).
 - **MLP:** adapters $$\Delta W_1$$ and $$\Delta W_2$$ beside the two fully connected layers around the ReLU.
 
 In practice many recipes now attach adapters to *every* linear layer in each block, which costs more parameters but often adapts better. Modern models such as Qwen3 also replace the two-matrix ReLU MLP with a gated MLP that has three matrices (gate, up, down), so "all linear layers" means seven matrices per block.
@@ -128,33 +132,38 @@ Here is where the rows come from:
 - **LoRA's 0.03 GB** matches rank $$r = 16$$ on $$W_q$$ and $$W_v$$ in every block of Qwen3-8B. Per block, that is $$16 \times (4096 + 4096) + 16 \times (4096 + 1024) = 212{,}992$$ adapter entries. Over 36 blocks, that is 7.67 M parameters, or 0.031 GB in FP32.
 - **The total barely moves below the frozen weights.** With LoRA, the 32 GB of frozen weights is now 99.6% of the bill. For the 501B model, the frozen weights alone (2,005 GB) need at least seven 288 GB GPUs just to be held in memory.
 
-This table also leaves out activation memory, which grows with batch size and sequence length and is the same for both methods. Real finetuning runs need noticeably more than the "Total" column.
+These are simplified estimates of parameter and optimizer memory, not complete training-memory requirements. The table leaves out activation memory (which grows with batch size and sequence length and is about the same for both methods), attention buffers, temporary workspace, and framework overhead. Real finetuning runs need noticeably more than the "Total" column.
 
 ## 7. LoRA in practice: the PEFT library (slide 24)
 
-You do not have to wire adapters in by hand. Hugging Face's PEFT (Parameter-Efficient Fine-Tuning) library wraps an existing model: you name the rank and the target layers, and it inserts and freezes everything for you. The configuration that reproduces the slide-23 numbers looks like this:
+You do not have to wire adapters in by hand. Hugging Face's PEFT (Parameter-Efficient Fine-Tuning) library wraps an existing model: you specify the LoRA settings, and it inserts the adapters and freezes everything else for you. Slide 24's example finetunes Qwen2.5-3B-Instruct. In essence:
 
 ```python
 from transformers import AutoModelForCausalLM
-from peft import LoraConfig, get_peft_model
+from peft import LoraConfig, TaskType, get_peft_model
 
-base = AutoModelForCausalLM.from_pretrained("Qwen/Qwen3-8B", torch_dtype="auto")
-
-config = LoraConfig(
-    r=16,                                 # rank of the update B @ A
-    lora_alpha=32,                        # the update is scaled by lora_alpha / r
-    lora_dropout=0.05,
-    target_modules=["q_proj", "v_proj"],  # names of the nn.Linear layers that get adapters
-    task_type="CAUSAL_LM",
+model = AutoModelForCausalLM.from_pretrained("Qwen/Qwen2.5-3B-Instruct")
+peft_config = LoraConfig(
+    r=16,                         # rank of the update B @ A
+    lora_alpha=32,                # the update is scaled by lora_alpha / r = 2
+    task_type=TaskType.CAUSAL_LM,
+    # target_modules=["q_proj", "v_proj", ...]   # optional: which nn.Linear layers get adapters
 )
-model = get_peft_model(base, config)
-model.print_trainable_parameters()      # about 7.7M trainable, roughly 0.09% of all parameters
+model = get_peft_model(model, peft_config)
+model.print_trainable_parameters()
+# prints: trainable params: 3,686,400 || all params: 3,089,625,088 || trainable%: 0.1193
 
-# ... train as usual ...
-
-model.save_pretrained("my-adapter")     # saves only A and B (tens of MB), not the 8B base
-merged = model.merge_and_unload()       # optional: fold B @ A into W for plain, adapter-free inference
+# ... train on your dataset (e.g. with the transformers Trainer) ...
+model.save_pretrained("qwen2.5-3b-lora")   # saves only the adapter matrices, not the 3B base model
 ```
+
+The printed count can be checked by hand. When `target_modules` is omitted, PEFT uses a built-in default for known architectures. For Qwen models that default is `q_proj` and `v_proj`, matching the attention picture on slide 22. Qwen2.5-3B has 36 blocks and hidden size 2048, and its value projection is only 256 wide (2 key/value heads of dimension 128). So the adapters hold
+
+$$
+36 \times 16 \times \big[(2048 + 2048) + (2048 + 256)\big] = 36 \times 102{,}400 = 3{,}686{,}400
+$$
+
+parameters, about 0.12% of the model. The same settings applied to Qwen3-8B give the 7.67 M adapter parameters behind slide 23's 0.03 GB. After training, `model.merge_and_unload()` folds $$BA$$ into $$W$$ if you want a plain model with no adapter overhead at inference (Section 4).
 
 The second bullet on slide 24 is the important caveat, and it is the same lesson as the table: **you still need enough memory to host the base model.** LoRA shrinks what you *train*, not what you *load*. The next section shrinks what you load.
 
@@ -181,11 +190,12 @@ $$
 
 The integers on the slide are illustrative. With exactly $$s = 0.21$$, a few entries round differently (for example, $$0.90 / 0.21 \approx 4.29$$ rounds to 4, not 5), and the largest value 13 needs more than 4 bits. The idea is the same either way.
 
-Three practical points:
+Some practical points:
 
 - **The memory savings are large.** For Qwen3-8B's 8.2 B parameters, the weights take about 32.8 GB in FP32, 16.4 GB in BF16, 8.2 GB in INT8, and 4.1 GB in INT4, plus a small overhead for the scales. INT4 is 4× smaller than FP16, which is the slide's "~4x".
 - **One scale per matrix is too coarse in practice.** A single outlier weight inflates $$s$$ for everyone, so real methods use one scale per row or per small group of weights (for example 64 or 128).
-- **Quantization and LoRA combine well.** QLoRA (Dettmers et al., 2023) stores the frozen base model in 4 bits and trains ordinary LoRA adapters on top, in higher precision. This attacks exactly the term that dominated the slide-23 table, and it made finetuning a 65B-parameter model possible on a single 48 GB GPU.
+- **Precision is traded for memory.** Fewer bits mean coarser values, as the INT4 example shows. Whether that hurts accuracy depends on the model and the method. Speedups also depend on hardware: integer arithmetic is faster only on GPUs and kernels that support it, which is the slide's "on supported GPUs".
+- **Quantization and LoRA address different costs.** Quantization reduces the *bytes per stored number* (precision). LoRA reduces *how many numbers are trained*. Neither replaces the other. They combine well: QLoRA (Dettmers et al., 2023) stores the frozen base model in 4 bits and trains ordinary LoRA adapters on top, in higher precision. This attacks exactly the term that dominated the slide-23 table, and it made finetuning a 65B-parameter model possible on a single 48 GB GPU.
 
 ## 9. The KV cache (slide 27)
 
@@ -197,7 +207,17 @@ $$
 \text{output}_t = \sum_{i=1}^{t} \operatorname{softmax}_i\!\left(\frac{q_t^\top k_i}{\sqrt{d_k}}\right) v_i .
 $$
 
+Stacking the cached keys and values as the rows of $$K_{1:t}, V_{1:t} \in \mathbb{R}^{t \times d_k}$$, the same thing in matrix form is
+
+$$
+o_t = \operatorname{softmax}\!\left(\frac{q_t^\top K_{1:t}^\top}{\sqrt{d_k}}\right) V_{1:t} .
+$$
+
 This needs one dot product with each of the $$t$$ cached keys and a weighted sum of $$t$$ cached values. That is the slide's $$O(t)$$ per token, treating the model width as a constant. Without the cache, step $$t$$ would re-run the whole model on all $$t$$ tokens. That costs $$O(t^2)$$ for attention among them, plus the projections and MLP for every one of them.
+
+The diagram on slide 27 shows why only this one row is needed. In the causal attention grid (queries as rows, keys as columns), everything above the diagonal is masked, so row $$i$$ involves only $$k_1, \dots, k_i$$. At step $$t$$, rows $$1, \dots, t-1$$ were already computed at earlier steps, and appending a new token cannot change them, because they never look at later keys. Only the newest row, for $$q_t$$, is new. The slide breaks each step into three parts: (1) compute $$q_t, k_t, v_t$$ from the new token, (2) append $$k_t, v_t$$ to the cache, and (3) attend from $$q_t$$ to all cached keys and values. This is also why it is a *KV* cache and not a QKV cache. Past queries are never used again, so there is nothing to gain from storing them.
+
+The cache speeds up *generation*, but the prompt still has to be processed once. Before the first new token, the model runs a **prefill** pass over the whole prompt in parallel, which fills the cache. With standard dense attention, prefill on a prompt of $$P$$ tokens costs $$O(P^2)$$ attention work.
 
 The price is memory. Each token stores one key and one value vector per KV head per layer. For Qwen3-8B in BF16, that is
 
@@ -205,11 +225,13 @@ $$
 2 \times 36 \text{ layers} \times 8 \text{ KV heads} \times 128 \times 2 \text{ bytes} = 147{,}456 \text{ bytes} \approx 144 \text{ KiB per token}.
 $$
 
-A single 32,768-token context therefore needs about 4.5 GiB of cache, on top of the weights. This is why Qwen3 uses *grouped-query attention* (Ainslie et al., 2023): its 32 query heads share 8 key/value heads, which shrinks the cache 4× compared with giving every query head its own keys and values (about 18 GiB).
+For a fixed model, the cache grows **linearly** with context length. A single 32,768-token context therefore needs about 4.5 GiB of cache, on top of the weights. This is why Qwen3 uses *grouped-query attention* (Ainslie et al., 2023): its 32 query heads share 8 key/value heads, which shrinks the cache 4× compared with giving every query head its own keys and values (about 18 GiB).
 
 ## 10. Supervised finetuning (slide 28)
 
-With the tools in place, the training itself is almost anticlimactic. **Supervised finetuning (SFT)** takes a dataset of examples of the behavior you want and trains on it with the same next-token cross-entropy loss used in pre-training. Only the LoRA parameters change. For a prompt $$x$$ and target response $$y = (y_1, \dots, y_T)$$, the loss is
+With the tools in place, the training itself is almost anticlimactic. **Supervised finetuning (SFT)** continues training a pretrained model on a task-specific dataset of inputs paired with desired outputs. It uses the same next-token cross-entropy loss as pre-training. A casual example from class: finetune on a corpus of someone's conversations so the model picks up that conversational style.
+
+SFT and LoRA answer different questions, so they are not competing choices. **SFT is the training objective and data** (what the model learns from). **LoRA is the parameterization** (which numbers are allowed to change). SFT can update every weight (full finetuning) or only LoRA adapters. In the LoRA case, for a prompt $$x$$ and target response $$y = (y_1, \dots, y_T)$$, the loss is
 
 $$
 \mathcal{L}(A, B) = -\sum_{t=1}^{T} \log p_{W + BA}\!\left(y_t \mid x,\, y_{\lt t}\right),
@@ -239,7 +261,8 @@ so generation is still quadratic in $$L$$. The cache removes a factor of $$L$$ c
 - For Qwen3-8B, LoRA cuts training memory for parameters from 128 GB to about 32 GB, and the frozen base model becomes the dominant cost.
 - **Quantization** shrinks the base model by storing weights as scaled integers (4× smaller than FP16 at INT4). Combined with LoRA, this is QLoRA.
 - The **KV cache** turns each generation step from re-processing the whole prefix into $$O(t)$$ work. Total generation is still $$O(L^2)$$, and the cache costs memory per token.
-- **SFT** trains the adapters with the familiar cross-entropy loss on task data. Any differentiable loss works the same way.
+- **SFT** trains on task data with the familiar cross-entropy loss. It can update all weights or only LoRA adapters, and any differentiable loss works the same way.
+- **Slide 29's two questions:** (1) Replacing $$W$$ by a low-rank $$BA$$ would throw away information in a matrix that is generally not low-rank, so LoRA keeps $$W$$ and makes only the update low-rank. (2) The KV cache does not make generation linear. Each step costs $$O(t)$$, so the total is still $$O(L^2)$$, down from $$O(L^3)$$ without caching.
 
 ## References
 
@@ -253,7 +276,7 @@ so generation is still quadratic in $$L$$. The cache removes a factor of $$L$$ c
 - Ainslie, J., Lee-Thorp, J., de Jong, M., Zemlyanskiy, Y., Lebrón, F., and Sanghai, S. (2023). GQA: Training generalized multi-query transformer models from multi-head checkpoints. *EMNLP*. [arXiv:2305.13245](https://arxiv.org/abs/2305.13245)
 - Pope, R., et al. (2023). Efficiently scaling transformer inference. *MLSys*. [arXiv:2211.05102](https://arxiv.org/abs/2211.05102)
 - Rafailov, R., Sharma, A., Mitchell, E., Ermon, S., Manning, C. D., and Finn, C. (2023). Direct preference optimization: Your language model is secretly a reward model. *NeurIPS*. [arXiv:2305.18290](https://arxiv.org/abs/2305.18290)
-- Qwen Team. Qwen3-8B [model card](https://huggingface.co/Qwen/Qwen3-8B) and [configuration file](https://huggingface.co/Qwen/Qwen3-8B/blob/main/config.json) (source of the layer sizes in Sections 1, 6, and 9).
+- Qwen Team. Qwen3-8B [model card](https://huggingface.co/Qwen/Qwen3-8B) and [configuration file](https://huggingface.co/Qwen/Qwen3-8B/blob/main/config.json) (source of the layer sizes in Sections 1, 6, and 9), and the Qwen2.5-3B-Instruct [configuration file](https://huggingface.co/Qwen/Qwen2.5-3B-Instruct/blob/main/config.json) (Section 7).
 - Hugging Face PEFT documentation: [LoRA](https://huggingface.co/docs/peft/developer_guides/lora).
 
 **AI assistance:** This section was drafted with help from Claude (Anthropic), and I reviewed the full text against the lecture slides before submitting.
