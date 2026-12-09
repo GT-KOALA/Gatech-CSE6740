@@ -13,9 +13,9 @@ issue: 77
 
 This part covers slides 21–39. Part I builds up to it in two steps. A **Markov chain** $$(\mathcal{S}, \mathcal{P})$$ describes states that move randomly without memory. A **Markov reward process** (MRP) $$(\mathcal{S}, \mathcal{P}, \mathcal{R}, \gamma)$$ adds a reward to each state and a discount factor, and its value function satisfies a linear Bellman equation, $$V = \mathcal{R} + \gamma \mathcal{P} V$$.
 
-Neither of those has an *agent*. In an MRP, things just happen to you. Reinforcement learning is about choosing actions, so the last ingredient is control. Adding actions turns an MRP into a **Markov decision process** (MDP), which is the mathematical model behind almost every RL algorithm. This part defines MDPs and policies (slides 21–26) and the two value functions $$V^\pi$$ and $$Q^\pi$$ (slides 27–28). It then derives the **Bellman expectation equation**, which evaluates a fixed policy (slides 29–34), and the **Bellman optimality equation**, which characterizes the best policy (slides 35–39). Everything is checked on the slide's Student MDP.
+Neither of those has an *agent*. In an MRP, things just happen to you. Reinforcement learning is about choosing actions, so the last ingredient is control. Adding actions turns an MRP into a **Markov decision process** (MDP), which is the mathematical model behind almost every RL algorithm. This part defines MDPs and policies (slides 21–26) and the two value functions $$V^\pi$$ and $$Q^\pi$$ (slides 27–28). It then derives the **Bellman expectation equation**, which evaluates a fixed policy (slides 29–34), and the **Bellman optimality equation**, which characterizes the best policy (slides 35–39). Everything is checked on the slide's Student MDP. The notes close with the in-class discussion of deterministic versus stochastic policies and exploration.
 
-**Notation.** As in Part I, $$S_t$$, $$A_t$$, $$R_t$$ are the state, action, and reward at time $$t$$, and the return is $$G_t = \sum_{k=0}^{\infty} \gamma^k R_{t+k}$$ with $$\gamma \in [0, 1)$$. Probabilities conditioned on something are written $$\Pr(\,\cdot \mid \cdot\,)$$. We assume finite state and action spaces throughout, so all sums are finite.
+**Notation.** As in Part I, $$S_t$$, $$A_t$$, $$R_t$$ are the state, action, and reward at time $$t$$, and the return is $$G_t = \sum_{k=0}^{\infty} \gamma^k R_{t+k}$$ with $$\gamma \in [0, 1)$$. Probabilities conditioned on something are written $$\Pr(\,\cdot \mid \cdot\,)$$. We assume finite state and action spaces throughout, so all sums are finite. Many textbooks write the transition function as $$P(s' \mid s, a)$$ and the reward as $$r(s, a)$$. These are the same objects as the slides' $$\mathcal{P}(s, a, s')$$ and $$\mathcal{R}(s, a)$$, and these notes follow the slides.
 
 ## 1. From reward processes to decision processes (slides 21–22)
 
@@ -40,6 +40,8 @@ The Markov property now reads: given the current state *and action*, the past is
 $$
 \Pr(S_{t+1} = s' \mid S_t, A_t, S_{t-1}, A_{t-1}, \dots, S_1, A_1) = \Pr(S_{t+1} = s' \mid S_t, A_t).
 $$
+
+As stressed in lecture, "memoryless" does **not** mean that the state carries no information about the past. It means the state is a *sufficient summary* of the past: everything in the history that matters for the future has already been folded into $$S_t$$. Lunar Lander is a good illustration. Its 8-dimensional state includes the lander's velocities as well as its position. Position alone would not be Markov, because you would need the previous positions to tell which way the lander is moving. With the velocities included, the history adds nothing. Choosing a state that makes the Markov property hold is part of modeling a problem as an MDP.
 
 ## 2. Two examples (slides 23–24)
 
@@ -89,7 +91,7 @@ $$
 \mathcal{R}^\pi(s) = \sum_{a \in \mathcal{A}} \pi(a \mid s)\, \mathcal{R}(s, a).
 $$
 
-So the state sequence $$S_1, S_2, \dots$$ is a Markov chain $$(\mathcal{S}, \mathcal{P}^\pi)$$, and the state–reward sequence is an MRP. This is the key reduction of the lecture: **everything from Part I about MRPs applies to an MDP under a fixed policy.**
+So the state sequence $$S_1, S_2, \dots$$ is a Markov chain $$(\mathcal{S}, \mathcal{P}^\pi)$$, and the state–reward sequence is an MRP. This is the key reduction of the lecture: **everything from Part I about MRPs applies to an MDP under a fixed policy.** It is also the foundation of **policy evaluation**, which computes the expected return of a *given* policy. Policy evaluation is a different problem from **policy optimization** (finding the *best* policy), which Section 7 takes up. Keep the two apart: evaluation is an MRP problem, and optimization is not.
 
 *Example.* Let the student flip a fair coin in every state ($$\pi(\text{drink} \mid s) = 0.5$$). With states ordered (Class 1, Class 2, Class 3, Pass, Sleep),
 
@@ -127,7 +129,7 @@ The subscript in $$\mathbb{E}_\pi$$ is a reminder that the expectation is over t
 
 **Why do we care? (slide 28)** The three maze panels on slide 28 answer this. The left panel is the raw maze. The middle panel writes a value in every open cell. These values fall by exactly 0.5 for each extra step to the goal (10 next to the goal, 9.5 one step further back, and so on), so they encode how far each cell is from the goal. The right panel shows the resulting policy: in each cell, an arrow points to the neighbor with the highest value.
 
-So **once we know the values, acting well is easy**: just move toward higher value. A dead-end corridor shows up as values that *decrease* as you go in (the cells reading 0.5, 0, −0.5, −1 at the bottom left), so the arrows there point back out. Finding good behavior therefore reduces to computing value functions, and the Bellman equations below are how we compute them.
+So **once we know the values, acting well is easy**: just move toward higher value. (Section 6 makes precise when this simple rule is valid.) A dead-end corridor shows up as values that *decrease* as you go in (the cells reading 0.5, 0, −0.5, −1 at the bottom left), so the arrows there point back out. Finding good behavior therefore reduces to computing value functions, and the Bellman equations below are how we compute them.
 
 ## 5. The Bellman expectation equation (slides 29–33)
 
@@ -139,11 +141,21 @@ $$
 V^\pi(s) = \sum_{a \in \mathcal{A}} \pi(a \mid s)\, Q^\pi(s, a).
 $$
 
-**From $$V$$ to $$Q$$ (slide 31).** After taking action $$a$$ in state $$s$$, we collect reward $$R_t$$ with mean $$\mathcal{R}(s, a)$$ and land in $$s'$$ with probability $$\mathcal{P}(s, a, s')$$. The rest of the return, $$G_{t+1}$$, starts in $$s'$$ and follows $$\pi$$, so by the Markov property its expectation is $$V^\pi(s')$$. Splitting $$G_t = R_t + \gamma G_{t+1}$$,
+**From $$V$$ to $$Q$$ (slide 31).** After taking action $$a$$ in state $$s$$, we collect reward $$R_t$$ with mean $$\mathcal{R}(s, a)$$ and land in $$s'$$ with probability $$\mathcal{P}(s, a, s')$$. From $$s'$$ onward the agent follows $$\pi$$ again. The derivation follows the same four steps as the MRP Bellman equation in Part I:
 
 $$
-Q^\pi(s, a) = \mathbb{E}\left[R_t + \gamma G_{t+1} \mid S_t = s, A_t = a\right] = \mathcal{R}(s, a) + \gamma \sum_{s' \in \mathcal{S}} \mathcal{P}(s, a, s')\, V^\pi(s').
+\begin{aligned}
+Q^\pi(s, a) &= \mathbb{E}_\pi\left[R_t + \gamma G_{t+1} \mid S_t = s, A_t = a\right] && \text{split } G_t = R_t + \gamma G_{t+1} \\
+&= \mathbb{E}\left[R_t \mid S_t = s, A_t = a\right] + \gamma\, \mathbb{E}_\pi\left[G_{t+1} \mid S_t = s, A_t = a\right] && \text{linearity of expectation} \\
+&= \mathcal{R}(s, a) + \gamma \sum_{s' \in \mathcal{S}} \mathcal{P}(s, a, s')\, \mathbb{E}_\pi\left[G_{t+1} \mid S_{t+1} = s'\right] && \text{average over } S_{t+1}\text{; Markov property} \\
+&= \mathcal{R}(s, a) + \gamma \sum_{s' \in \mathcal{S}} \mathcal{P}(s, a, s')\, V^\pi(s') && \text{definition of } V^\pi .
+\end{aligned}
 $$
+
+The third line uses two facts. First, the law of total expectation over the next state $$S_{t+1}$$. Second, once we know $$S_{t+1} = s'$$, the earlier $$(s, a)$$ tells us nothing more about the future, because both the environment and $$\pi$$ are Markov. Two things are worth noticing:
+
+- **The policy does not appear in the transition probabilities.** Once the state and action are fixed, *where we land* is decided by the environment's $$\mathcal{P}(s, a, \cdot)$$, no matter which policy chose $$a$$. The policy enters only from the next state on, through $$V^\pi(s')$$.
+- **Expected versus realized return.** The *realized* return $$G_{t+1}$$ is random and differs from one run to the next. The Bellman equation involves only its *conditional expectation* $$V^\pi(s')$$, so it is an equation about averages, not about any single trajectory.
 
 **Putting them together (slides 32–33).** Substituting the second equation into the first gives an equation in $$V^\pi$$ alone, the **Bellman expectation equation**:
 
@@ -173,7 +185,7 @@ $$
 V^\pi = \left(I - \gamma \mathcal{P}^\pi\right)^{-1} \mathcal{R}^\pi .
 $$
 
-The inverse always exists when $$\gamma \lt 1$$. Every row of $$\mathcal{P}^\pi$$ is a probability distribution, so every eigenvalue of $$\mathcal{P}^\pi$$ has magnitude at most 1, and every eigenvalue of $$\gamma \mathcal{P}^\pi$$ has magnitude at most $$\gamma \lt 1$$. Hence 1 is never an eigenvalue of $$\gamma \mathcal{P}^\pi$$, and $$I - \gamma \mathcal{P}^\pi$$ is invertible. As in Part I, solving the system costs $$O(n^3)$$ for $$n$$ states. That is why large problems use iterative methods instead.
+The inverse always exists when $$\gamma \lt 1$$. Every row of $$\mathcal{P}^\pi$$ is a probability distribution, so every eigenvalue of $$\mathcal{P}^\pi$$ has magnitude at most 1, and every eigenvalue of $$\gamma \mathcal{P}^\pi$$ has magnitude at most $$\gamma \lt 1$$. Hence 1 is never an eigenvalue of $$\gamma \mathcal{P}^\pi$$, and $$I - \gamma \mathcal{P}^\pi$$ is invertible. (With $$\gamma = 1$$ this argument fails. Undiscounted evaluation still works for episodic problems that are guaranteed to reach a terminal state, but the Student MDP never terminates, so these notes keep $$\gamma \lt 1$$.) As in Part I, solving the system costs $$O(n^3)$$ for $$n$$ states. That is why large problems use iterative methods instead.
 
 *Example: evaluating the coin-flip student* ($$\gamma = 0.9$$). Solving the $$5 \times 5$$ system with the $$\mathcal{P}^\pi$$ and $$\mathcal{R}^\pi$$ from Section 3 gives
 
@@ -197,7 +209,17 @@ $$
 \pi^*(s) = \arg\max_{a \in \mathcal{A}} Q^*(s, a),
 $$
 
-which is the slide's last bullet: the optimal value function tells us how to act. This is the same "move toward higher value" idea as in the maze.
+which is the slide's last bullet: the optimal value function tells us how to act. (If several actions tie for the maximum, any of them, or any random mixture of them, is optimal. That is why we write $$\pi^*(s) \in \arg\max$$ when we want to be careful.)
+
+How easy it is to read off the policy depends on which value function we have. **From $$Q^*$$**, we just pick $$\arg\max_a Q^*(s, a)$$. No model of the environment is needed, because $$Q^*$$ already includes the effect of each action. **From $$V^*$$**, we must look one step ahead *through the model*:
+
+$$
+\pi^*(s) \in \arg\max_{a \in \mathcal{A}} \left[ \mathcal{R}(s, a) + \gamma \sum_{s' \in \mathcal{S}} \mathcal{P}(s, a, s')\, V^*(s') \right],
+$$
+
+which requires knowing $$\mathcal{P}$$ and $$\mathcal{R}$$. This is one reason RL algorithms that learn without a model (Lecture 23) usually learn $$Q$$ rather than $$V$$.
+
+This also makes the maze rule from Section 4 precise. "Move to the neighbor with the highest value" is exactly the $$V^*$$ rule above in the special case where moves are **deterministic** (each action leads to one known cell) and **every move earns the same reward** (−1 per step). Then the bracket depends on $$a$$ only through $$V^*(s')$$. If moves could slip, or if different moves cost different amounts, picking the best-looking neighbor could be wrong. You would have to average over where each action might actually take you and include its reward.
 
 ## 7. The Bellman optimality equation (slides 35–39)
 
@@ -214,6 +236,14 @@ $$
 $$
 Q^*(s, a) = \mathcal{R}(s, a) + \gamma \sum_{s' \in \mathcal{S}} \mathcal{P}(s, a, s')\, V^*(s').
 $$
+
+To see this formally, maximize the $$Q^\pi$$ equation of Section 5 over $$\pi$$. Neither $$\mathcal{R}(s, a)$$ nor $$\mathcal{P}(s, a, s')$$ depends on $$\pi$$, so
+
+$$
+Q^*(s, a) = \max_\pi \left[ \mathcal{R}(s, a) + \gamma \sum_{s'} \mathcal{P}(s, a, s')\, V^\pi(s') \right] = \mathcal{R}(s, a) + \gamma \max_\pi \sum_{s'} \mathcal{P}(s, a, s')\, V^\pi(s') .
+$$
+
+In general, the maximum of a weighted sum can be smaller than the weighted sum of the individual maxima, because different terms may want different policies. Here they do not: Section 6 noted that a single policy $$\pi^*$$ attains $$V^\pi(s') = V^*(s')$$ in every state at once. So the maximum can be moved inside the sum, and it turns $$V^\pi(s')$$ into $$V^*(s')$$.
 
 **Putting them together (slide 38)** gives the **Bellman optimality equation**:
 
@@ -232,6 +262,14 @@ Compare this with Section 5: the only change is that $$\sum_a \pi(a \mid s)$$ be
 - **The equation is nonlinear**, because $$\max$$ is not a linear operation. We cannot write it as $$V^* = \mathcal{R} + \gamma \mathcal{P} V^*$$ for a single fixed matrix, since which action's matrix applies depends on $$V^*$$ itself.
 - **So there is no closed-form solution** like $$(I - \gamma \mathcal{P}^\pi)^{-1}\mathcal{R}^\pi$$ in general.
 - **Many RL algorithms are built on this equation**, and they solve it iteratively. *Value iteration* repeatedly applies the right-hand side as an update: $$V_{k+1}(s) \leftarrow \max_a [\mathcal{R}(s, a) + \gamma \sum_{s'} \mathcal{P}(s, a, s') V_k(s')]$$. Each application shrinks the worst-case error by a factor of at least $$\gamma$$, so $$V_k \to V^*$$. *Policy iteration* alternates between solving the linear expectation equation for the current policy and switching to the greedy policy with respect to its $$Q$$. *Q-learning* and *SARSA* use sampled transitions to solve the $$Q$$-versions of the optimality and expectation equations when $$\mathcal{P}$$ and $$\mathcal{R}$$ are unknown.
+
+**Maximize over actions, not over outcomes.** The $$\max$$ in the optimality equation ranges over the agent's *actions*. The sum over next states $$s'$$ stays an expectation, because the agent controls what it does but not where it lands. A tempting mistake is to write
+
+$$
+V^*(s) \overset{\text{wrong}}{=} \max_{a} \left[ \mathcal{R}(s, a) + \gamma \max_{s'} V^*(s') \right],
+$$
+
+which pretends the agent can also pick the luckiest outcome. In the Student MDP (solved below), this mistake would make not drinking at Class 1 look worth $$-1 + 0.9 \cdot V^*(\text{Class 2}) = -1 + 0.9 \cdot 10.13 \approx 8.12$$, as if the student were guaranteed to stay awake. The correct value averages over the 50% chance of falling asleep: $$-1 + 0.9\,(0.5 \cdot 10.13 + 0.5 \cdot 5.41) \approx 5.99$$. The wrong version would even flip the decision, since drinking is worth 7.12.
 
 ### 7.1 Solving the Student MDP (slide 39)
 
@@ -292,19 +330,56 @@ Two sanity checks on the reading of the diagram:
 1. Because $$\pi^*$$ never uses the "don't drink" arrows in Class 1 and Class 2, $$V^*$$ and $$\pi^*$$ are exactly the same whether those unlabeled Sleep arrows give −1 or +1.
 2. **The answer depends on $$\gamma$$.** With a myopic $$\gamma = 0.5$$, under either reading, not drinking becomes optimal in Class 1. The +10 is three steps away and heavily discounted, while coffee's extra cost is paid right now. With $$\gamma = 0.9$$ or $$0.99$$, the slide's policy is optimal. This is the "myopic versus far-sighted" trade-off of slide 15 showing up in a decision.
 
+## 8. Deterministic versus stochastic policies, and exploration
+
+The lecture closed with a discussion of when a policy should be random. Two different kinds of randomness are easy to mix up:
+
+- **Policy randomness**, $$\pi(a \mid s)$$: the *agent* randomizes over which action to take.
+- **Environment randomness**, $$\mathcal{P}(s, a, \cdot)$$: the *world* randomizes over where an action leads.
+
+They are independent of each other. The deterministic policy "never drink coffee" still produces random trajectories, because without coffee the student falls asleep with probability 0.5. Conversely, the coin-flip policy of Section 3 is random even in states where each individual action has a certain outcome. Under the optimal Student policy both happen to be deterministic, since every coffee arrow has probability 1. That is why the closed-form check in Section 7.1 could follow a single fixed cycle.
+
+**When the model is known**, there is no need to randomize. Section 6 noted that a deterministic, stationary optimal policy always exists for finite discounted MDPs. A stochastic policy can also be optimal, but only if it randomizes among actions that tie for $$\max_a Q^*(s, a)$$.
+
+**When the model is unknown**, the agent has to *learn* values from experience, and then randomness becomes useful. Suppose a learner's early estimates say that coffee is worse, for example because so far it has only seen coffee's immediate cost of −2 against −1. A purely greedy learner would keep choosing not to drink and might never collect the experience needed to discover coffee's long-run benefit. This is the **exploration–exploitation trade-off**:
+
+- **Exploit:** act on the current best estimate to collect reward now.
+- **Explore:** try actions that currently look worse, to improve the estimates and possibly find something better later.
+
+A simple and common compromise is the **$$\varepsilon$$-greedy** policy: take the greedy action with probability $$1 - \varepsilon$$, and a uniformly random action with probability $$\varepsilon$$. A typical pattern, as discussed in class, is to use a stochastic policy *during training* for exploration and then to deploy the deterministic greedy policy *at evaluation time*, when the goal is simply to maximize expected return.
+
+**Where this goes next.** The objects in this lecture organize the main families of RL methods:
+
+- **Value-based methods** estimate $$V$$ or $$Q$$ by solving a Bellman equation, exactly or from samples, and then act greedily. Examples are value iteration and policy iteration (with a model), and Q-learning and SARSA (without one).
+- **Policy-based methods** parameterize the policy directly as $$\pi_\theta(a \mid s)$$ and adjust $$\theta$$ to increase the expected return. Here stochastic policies are natural: they explore, and they make the expected return a smooth function of $$\theta$$.
+- **Actor-critic methods** combine the two. The *actor* is a parameterized policy, and the *critic* is a learned value function that evaluates the actor's choices and guides its updates.
+
+The upcoming lectures on policy evaluation and optimization (Lecture 22), model-free RL with Q-learning and SARSA (Lecture 23), and deep RL (Lecture 24) all build on the Bellman equations derived here.
+
 ## Summary
 
-- An **MDP** $$(\mathcal{S}, \mathcal{A}, \mathcal{P}, \mathcal{R}, \gamma)$$ is an MRP whose transitions and rewards depend on an action chosen by the agent.
-- A **policy** $$\pi(a \mid s)$$ is a Markov, stationary rule for choosing actions. Fixing it turns the MDP into an MRP with $$\mathcal{P}^\pi$$ and $$\mathcal{R}^\pi$$.
-- $$V^\pi(s)$$ is the expected return from $$s$$ under $$\pi$$. $$Q^\pi(s, a)$$ forces the first action to be $$a$$. Values tell us how to act: move toward higher value.
-- **Bellman expectation:** $$V^\pi = \sum_a \pi \left[\mathcal{R} + \gamma \sum_{s'} \mathcal{P} V^\pi\right]$$. It is linear, with solution $$V^\pi = (I - \gamma \mathcal{P}^\pi)^{-1}\mathcal{R}^\pi$$.
-- **Bellman optimality:** $$V^* = \max_a \left[\mathcal{R} + \gamma \sum_{s'} \mathcal{P} V^*\right]$$. It is nonlinear and has no closed form, so it is solved iteratively (value iteration, policy iteration, Q-learning, SARSA). The optimal policy is greedy with respect to $$Q^*$$.
+- An **MDP** $$(\mathcal{S}, \mathcal{A}, \mathcal{P}, \mathcal{R}, \gamma)$$ is an MRP whose transitions and rewards depend on an action chosen by the agent. An action changes the *distribution* of the next state; it does not choose the next state.
+- A **policy** $$\pi(a \mid s)$$ is a Markov, stationary rule for choosing actions. Fixing it turns the MDP into an MRP with $$\mathcal{P}^\pi$$ and $$\mathcal{R}^\pi$$, which is the basis of policy evaluation.
+- $$V^\pi(s)$$ is the expected return from $$s$$ under $$\pi$$. $$Q^\pi(s, a)$$ forces the first action to be $$a$$. Knowing $$Q^*$$ gives an optimal policy directly. Knowing $$V^*$$ gives one only together with the model.
 - In the **Student MDP** with $$\gamma = 0.9$$, the optimal policy is to drink coffee in every class and stop after passing, with $$V^*(\text{Class 1}) \approx 7.12$$.
+- Policy randomness and environment randomness are different things. Stochastic policies matter mostly for exploration while learning.
+
+The two Bellman equations side by side:
+
+| | Bellman expectation | Bellman optimality |
+|---|---|---|
+| Question answered | How good is a *given* policy $$\pi$$? (policy evaluation) | How good is the *best* policy? (policy optimization) |
+| Equation for $$V$$ | $$V^\pi(s) = \sum_a \pi(a \mid s) \left[\mathcal{R}(s,a) + \gamma \sum_{s'} \mathcal{P}(s,a,s') V^\pi(s')\right]$$ | $$V^*(s) = \max_a \left[\mathcal{R}(s,a) + \gamma \sum_{s'} \mathcal{P}(s,a,s') V^*(s')\right]$$ |
+| Over actions | Average, weighted by $$\pi(a \mid s)$$ | Maximum |
+| Over next states | Average, weighted by $$\mathcal{P}(s, a, s')$$ | Average, weighted by $$\mathcal{P}(s, a, s')$$ (never a max) |
+| Linear in the unknown? | Yes | No, because of the $$\max$$ |
+| How to solve | Closed form $$(I - \gamma \mathcal{P}^\pi)^{-1}\mathcal{R}^\pi$$, or iteratively | Iteratively: value iteration, policy iteration, Q-learning, SARSA |
+| Student MDP, $$\gamma = 0.9$$ | Coin-flip policy: $$V^\pi(\text{Class 1}) \approx -1.61$$ | $$V^*(\text{Class 1}) \approx 7.12$$ |
 
 ## References
 
 - Wang, K. (2026). *CSE/ISyE 6740: Computational Data Analysis*, Lecture 21: "Introduction to Reinforcement Learning," Georgia Tech, Fall 2026 (11/16/2026), slides 21–39. The Student MDP, the maze, and all figures discussed are from these slides. The figures are described here, not reproduced, and the numerical values in Sections 3, 6, and 7 were computed for these notes.
-- Sutton, R. S., and Barto, A. G. (2018). *Reinforcement Learning: An Introduction* (2nd ed.), Chapters 3–4. MIT Press. [Free online edition](http://incompleteideas.net/book/the-book-2nd.html)
+- Sutton, R. S., and Barto, A. G. (2018). *Reinforcement Learning: An Introduction* (2nd ed.), Chapters 3–4 (MDPs, Bellman equations, dynamic programming), Section 2.2 (ε-greedy exploration), and Chapter 13 (policy-gradient and actor-critic methods). MIT Press. [Free online edition](http://incompleteideas.net/book/the-book-2nd.html)
 - Silver, D. (2015). UCL Course on Reinforcement Learning, Lecture 2: Markov Decision Processes. [Course page](https://www.davidsilver.uk/teaching/) (the original Student MDP example that the slide adapts).
 - Puterman, M. L. (1994). *Markov Decision Processes: Discrete Stochastic Dynamic Programming*. Wiley. [DOI](https://doi.org/10.1002/9780470316887) (existence of deterministic stationary optimal policies, convergence of value and policy iteration).
 - Bellman, R. (1957). *Dynamic Programming*. Princeton University Press.
