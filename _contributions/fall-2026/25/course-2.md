@@ -12,11 +12,10 @@ issue: 94
 # Lecture 25, Part II: RL with Human Feedback
 
 ## Supervised Fine-Tuning (SFT):
-SFT is the process of introducing additional training to a model to hone its behavior in on a specific desired behavior. This involves introducing additional training data and a corresponding loss function. In lecture, we looked at data that consisted of question and answer pairs ($\mathcal{D} = \lbrace(x_i, y_i)\rbrace_{i=1}^N$), and the loss function was the cross entropy of the desired answer to a question and the model-predicted answer (cross_entropy(pred_logits, targets)). 
+SFT is the process of introducing additional training to a model to hone in on a specific desired behavior. This involves introducing additional training data (tailored to the desired behavior) and a corresponding loss function. In lecture, we looked at data that consisted of question and answer pairs ($\mathcal{D} = \lbrace(x_i, y_i)\rbrace_{i=1}^N$), and a loss function that is the cross entropy of the desired answer to a question and the model-predicted answer (cross_entropy(pred_logits, targets)). 
 
 ## SFT without accurate answers:
-If the training data does not contain accurate answers, an alternative approach is to use live human feedback to train the model, with a user giving feedback on good vs bad responses. The data is now: $\mathcal{D}\_{pref} = \lbrace(x\_i, y\_i^+, y\_i^-)\rbrace\_{i=1}^N$ This becomes a reinforcement learning problem: The state is the question posed to the model, the action is the model response, and the reward is the human feedback (good vs bad).
-
+One form this training can take is using live human feedback to assess and train a model. This is useful when certain behavior may not be objectively right or wrong, but can still be assessed based on some desired result (such as, is this information useful?). Tangibly, this involves a user interacting with a model, and giving feedback on good vs bad responses. The data is now: $\mathcal{D}\_{pref} = \lbrace(x\_i, y\_i^+, y\_i^-)\rbrace\_{i=1}^N$, where $y\_i^+$ is the answer the human prefers, and $y\_i^-$ the one the user dislikes. This is now a reinforcement learning problem: The state is the question posed to the model, the action is the model response, and the reward is the human feedback (good vs bad).
 
 ## Bradley-Terry Preference Model
 Clearly the reward function is not known before an action is taken (it depends what the human thinks in the moment), so the reward function must be learned from the dataset. For this, the Bradley-Terry Preference Model is used:
@@ -25,7 +24,7 @@ $$
 P\_\phi(y^+ \succ y^- | x) = \frac{\exp\left(R\_\phi(x, y^+)\right)}{\exp\left(R\_\phi(x, y^+)\right) + \exp\left(R\_\phi(x, y^-)\right)} = \sigma\left(R\_\phi(x, y^+) - R\_\phi(x, y^-)\right)
 $$
 
- $y^+$ represents the best possible answer, while $y^-$ represents the worst one. So $$P\_\phi(y^+ \succ y^- | x)$$ denotes the probability that the feedback given to the model is positive rather than negative. $R\_\phi(x, y^+)$ is the reward for a positive response, $R\_\phi(x, y^-)$ for a negative response. 
+ $$P\_\phi(y^+ \succ y^- | x)$$ denotes the probability that the user prefers $y^+$ over $y^-$. $R\_\phi(x, y^+)$ is the reward for a positive response, $R\_\phi(x, y^-)$ for a negative response. 
 
 The loss function is then as follows:
 
@@ -33,16 +32,16 @@ $$
 \mathcal{L}\_{\text{RM}}(\phi) = -\mathbb{E}\_{(x, y^+, y^-) \sim \mathcal{D}\_{\text{pref}}} \left[ \log \sigma \left( R\_\phi(x, y^+) - R\_\phi(x, y^-) \right) \right].
 $$
 
-This is merely the expectation (over all data points) of the difference between the positive and negative reward; minimizing this loss function corresponds to maximizing the difference between the reward for positive vs negative reward. Put even more simply, this maximizes the positive reward across the dataset. 
+This is merely the expectation (over all data points) of the difference between the positive and negative reward; minimizing this loss function corresponds to maximizing the difference between the reward for positive vs negative response. Put even more simply, this maximizes the positive reward across the dataset. 
 
 ## RL Finetuning Phase—Goal
-In this stage, the model is adjusted to maximize the reward. The maximization must consider all data points and all possible responses from the model. With $R\_\phi(x, y)$ denoting the reward for a given prompt (x) and response (y)—or in RL terms, the state x and action y—and $\pi\_\theta(y|x)$ denoting the model response for parameters $\theta$, our goal is then to maximize the following expectation: 
+The model needs to be actually adjusted to maximize the reward. The maximization must consider all data points and all possible responses from the model. With $R\_\phi(x, y)$ denoting the reward for a given prompt (x) and response (y)—or in RL terms, the state x and action y—and $\pi\_\theta(y|x)$ denoting the model response for parameters $\theta$, our goal is then to maximize the following expectation: 
 
 $$
 \mathbb{E}\_{x \sim \mathcal{D}, y \sim \pi\_\theta(y|x)} \left[ R\_\phi(x, y) \right]
 $$
 
-Optionally, we can add in an additional term $\mathbb{D}\_{\text{KL}} \left[ \pi\_\theta(y|x) \parallel \pi\_{\text{ref}}(y|x) \right]$ as a measurement of how close the adjusted is to the original $\pi\_{ref}(y|x)$. This is subtracted, as it is disadvantageous for the model to deviate too far from the original (therefore we want to *minimize* this term), and multiplied by some $\beta$ which allows the extent to which this term matters to be controlled. The final goal is therefore the following expression: 
+Optionally, we can add in an additional term $\mathbb{D}\_{\text{KL}} \left[ \pi\_\theta(y|x) \parallel \pi\_{\text{ref}}(y|x) \right]$ as a measurement of how close the adjusted model is to the original $\pi\_{ref}(y|x)$. This is subtracted since it's disadvantageous for the model to deviate too far from the original (therefore we want to *minimize* this term), then multiplied by some $\beta$ which allows the extent to which this term matters to be controlled. The final goal is therefore the following expression: 
 
 $$
 \max\_{\pi\_\theta} \mathbb{E}\_{x \sim \mathcal{D}, \, y \sim \pi\_\theta(y|x)} \left[ R\_\phi(x, y) \right] - \beta \mathbb{D}\_{\text{KL}} \left[ \pi\_\theta(y|x) \parallel \pi\_{\text{ref}}(y|x) \right]
@@ -74,9 +73,9 @@ $$
 
 Where $\hat{A}^{PPO}(s, a) := R(s, a) + \gamma V(s') - V(s)$
 
-This is equivalent to PPO as presented earlier in the lecture, only Q(s,a) is replaced with $\hat{A}^{PPO}(s, a)$. As with normal PPO, $\beta(a|s)$ is the policy currently in practice (the one that would be used to generate a response to a user) while $\pi\_\theta(a|s)$ is the model being trained to result in a better policy. 
+This is equivalent to PPO as presented earlier in the lecture, only Q(s,a) is replaced with $\hat{A}^{PPO}(s, a)$. As with normal PPO, $\beta(a|s)$ is the policy currently in practice (the one that would be used to generate a response to a user) while $\pi\_\theta(a|s)$ is the model being trained to result in a better policy. The expectation is taken over some state-actions pairs from the model $\beta$.
 
-In the equation for $\hat{A}^{PPO}(s, a)$, s is the current state, a is a given action, and s' is the state that that action a would lead to. $\hat{A}^{PPO}(s, a)$ is therefore a measure of how a certain action performs are compared to average: $R(s, a) + \gamma V(s')$ is the return for a given action a, while V(s) is the average return of that state. Maximizing $\hat{A}^{PPO}(s, a)$ is therefore equivalent to finding the best policy that outperforms the average of all others. 
+In the equation for $\hat{A}^{PPO}(s, a)$, s is the current state, a is a given action, and s' is the state that that action a would lead to. $\hat{A}^{PPO}(s, a)$ is therefore a measure of how a certain action performs are compared to average: $R(s, a) + \gamma V(s')$ is the return for a given action a, while V(s) is the average return of that state. Maximizing $\hat{A}^{PPO}(s, a)$ is equivalent to finding the best policy that outperforms the average of all others. 
 
 ### GRPO:
 $$
@@ -85,12 +84,11 @@ $$
 
 Where $\hat{A}^{GRPO}(s, a) := \frac{r\_i - \text{mean}(\mathbf{r})}{\text{std}(\mathbf{r})}$
 
-This process is fundamentally the same as PPO, only multiple data points are collected in parallel, each one starting from the same initial state (prompt). Then, rather than comparing with a previously known average (as PPO does), GRPO collects the average and standard deviation from these runs. Each i in $r\_i$ denotes a different run, and will have a different action, therefore a different reward. The overall results, as with PPO, is that maximizing $\hat{A}^{GRPO}(s, a)$ therefore corresponds to finding the best policy that outperforms the average of all others. 
+This process is fundamentally the same as PPO, only multiple data points are collected in parallel, each one starting from the same initial state (prompt). Then, rather than comparing with a previously known average (as PPO does), GRPO collects the average and standard deviation from these runs. Each $i$ in $r\_i$ denotes a different run, and will have a different action, therefore a different reward. The overall results, as with PPO, is that maximizing $\hat{A}^{GRPO}(s, a)$ corresponds to finding the best policy that outperforms the average of all others. 
 
 
 ## RL with Verifiable Feedback (RLVF):
-While human feedback is needed when there may exist no "correct" answer to a prompt, RLVF can be used when answers can easily be labeled right or wrong. In this algorithm, some verifier (not necessarily human) is introduced that merely checks if the answer is right or wrong (according to whatever criteria are appropriate), and gives a reward score of 1 (a pass) or 0 (a fail). The rest of the algorithm will remain the same, with PPO or GRPO updating the model based on this feedback. 
-
+While human feedback is needed when there may exist no "correct" answer to a prompt, a human-less RLVF algorithm can be used when answers can easily be labeled right or wrong. In this algorithm, some verifier is introduced that merely checks if the answer is right or wrong (according to whatever criteria are appropriate), and gives a reward score of 1 (a pass) or 0 (a fail). This verifier replaces the human feedback step in the algorithms discussed above, but the rest of the algorithm will remain the same, with PPO or GRPO updating the model based on this feedback. 
 
 
 ## References
