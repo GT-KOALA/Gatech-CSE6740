@@ -52,6 +52,10 @@ $$
 
 In practice, this looks as follows: 
 
+## References
+- K. Wang, *RL Finetuning*, CSE 6740 Lecture 25 slides, Georgia Tech, 12/2/2026
+  
+*I used the google search AI tool to do MathJax-supported LaTeX formatting.*
 
 
 
