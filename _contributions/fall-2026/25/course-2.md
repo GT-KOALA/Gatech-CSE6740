@@ -34,7 +34,7 @@ $$
 
 This is merely the expectation (over all data points) of the negative log likelihood of the Bradley-Terry Preference Model; minimizing this loss function corresponds to maximizing the difference between the reward for better vs worse response, pushing the model towards choosing the responses humans rate as preferable.  
 
-The result of this step is a trained function $R\_\phi(x,y)$, the function that assigns a reward based on the prompt (x) and response (y). This reward function will then be used in the following steps. 
+The result of this step is a trained function $R\_\phi(x,y)$, the function that assigns a reward based on the prompt (x) and response (y). This reward function will then be used in the following steps to improve the model.  
 
 ## RL Finetuning Phase—Goal
 The model needs to be actually adjusted to maximize the reward. The maximization must consider all data points and all possible responses from the model. With $R\_\phi(x, y)$ denoting the reward for a given prompt (x) and response (y)—or in RL terms, the state x and action y—and $\pi\_\theta(y|x)$ denoting the model response for parameters $\theta$, our goal is then to maximize the following expectation: 
