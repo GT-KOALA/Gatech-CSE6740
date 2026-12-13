@@ -65,7 +65,7 @@ The state transition occurs with this pattern since LLMs are designed to produce
 
 ## RL Finetuning Algorithms:
 
-To actual implement the fine-tuning stage, two options are presented for the method of finding the gradient on which to perform gradient descent: 
+To actual implement the fine-tuning stage, two options are presented for the method of finding the gradient on which to perform gradient ascent (ascent since the goal is to maximize J): 
 
 ### PPO:
 $$
@@ -74,7 +74,9 @@ $$
 
 Where $\hat{A}^{PPO}(s, a) := R(s, a) + \gamma V(s') - V(s)$
 
-This is equivalent to PPO as presented earlier in the lecture, only Q(s,a) is replaced with $\hat{A}^{PPO}(s, a)$. 
+This is equivalent to PPO as presented earlier in the lecture, only Q(s,a) is replaced with $\hat{A}^{PPO}(s, a)$. As with normal PPO, $\beta(a|s)$ is the policy currently in practice (the one that would be used to generate a response to a user) while $\pi\_\theta(a|s)$ is the model being trained to result in a better policy. 
+
+In the equation for $\hat{A}^{PPO}(s, a)$, s is the current state, a is a given action, and s' is the state that that action a would lead to. $\hat{A}^{PPO}(s, a)$ is therefore a measure of how a certain action performs are compared to average: $R(s, a) + \gamma V(s')$ is the return for a given action a, while V(s) is the average return of that state. Maximizing $\hat{A}^{PPO}(s, a)$ is therefore equivalent to finding the best policy that outperforms the average of all others. 
 
 ### GRPO:
 $$
@@ -83,6 +85,11 @@ $$
 
 Where $\hat{A}^{GRPO}(s, a) := \frac{r\_i - \text{mean}(\mathbf{r})}{\text{std}(\mathbf{r})}$
 
+This process is fundamentally the same as PPO, only multiple data points are collected in parallel, each one starting from the same initial state (prompt). Then, rather than comparing with a previously known average (as PPO does), GRPO collects the average and standard deviation from these runs. Each i in $r\_i$ denotes a different run, and will have a different action, therefore a different reward. The overall results, as with PPO, is that maximizing $\hat{A}^{GRPO}(s, a)$ therefore corresponds to finding the best policy that outperforms the average of all others. 
+
+
+## RL with Verifiable Feedback (RLVF):
+While human feedback is needed when there may exist no "correct" answer to a prompt, RLVF can be used when answers can easily be labeled right or wrong. In this algorithm, some verifier (not necessarily human) is introduced that merely checks if the answer is right or wrong (according to whatever criteria are appropriate), and gives a reward score of 1 (a pass) or 0 (a fail). The rest of the algorithm will remain the same, with PPO or GRPO updating the model based on this feedback. 
 
 
 
