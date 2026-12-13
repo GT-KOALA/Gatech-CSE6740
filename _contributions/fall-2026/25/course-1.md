@@ -114,6 +114,8 @@ f(x)\frac{p(x)}{q(x)}
 \end{aligned}
 $$
 
+This identity requires a support condition: $q(x)>0$ wherever $p(x)>0$. If some outcome has positive probability under the target but zero probability under $q$, that outcome never appears in our samples, so the ratio $p(x)/q(x)$ cannot recover its contribution.
+
 The probability ratio is called the **importance weight**:
 
 $$
