@@ -35,7 +35,7 @@ $$
 
 This is merely the expectation (over all data points) of the difference between the positive and negative reward; minimizing this loss function corresponds to maximizing the difference between the reward for positive vs negative reward. Put even more simply, this maximizes the positive reward across the dataset. 
 
-## RL Finetuning Phase
+## RL Finetuning Phase—Goal
 In this stage, the model is adjusted to maximize the reward. The maximization must consider all data points and all possible responses from the model. With $R\_\phi(x, y)$ denoting the reward for a given prompt (x) and response (y)—or in RL terms, the state x and action y—and $\pi\_\theta(y|x)$ denoting the model response for parameters $\theta$, our goal is then to maximize the following expectation: 
 
 $$
@@ -51,6 +51,40 @@ $$
 ## RL Finetuning as Tokens:
 
 In practice, this looks as follows: 
+
+**Context / state**  
+$x$: What is 2 + 2?
+
+| Step | Action $a\_1$ | Action $a\_2$ | Action $a\_3$ | Action $a\_4$ | Action $a\_5$ |
+| :--- | :---: | :---: | :---: | :---: | :---: |
+| **Token** | **The** | **answer** | **is** | **4** | **EOS** |
+| **Reward model** | $0$ | $0$ | $0$ | $0$ | $R(x, y)$ |
+| **State transition**<br>*(Append the sampled token)* | $x\_1 = \text{concat}(x, a\_1)$ | $x\_2 = \text{concat}(x\_1, a\_2)$ | $x\_3 = \text{concat}(x\_2, a\_3)$ | $x\_4 = \text{concat}(x\_3, a\_4)$ | $x\_5 = \text{concat}(x\_4, a\_5)$ |
+
+The state transition occurs with this pattern since LLMs are designed to produce one token at a time. The context therefore needs to include the beginning of the answer in order to get the next word of the answer. The reward comes at the end since the user will only give feedback once per entire answer. 
+
+## RL Finetuning Algorithms:
+
+To actual implement the fine-tuning stage, two options are presented for the method of finding the gradient on which to perform gradient descent: 
+
+### PPO:
+$$
+J(\pi\_\theta) \approx \mathbb{E}\_{(s, a) \sim \beta} \left[ \hat{A}^{PPO}(s, a) \frac{\pi\_\theta(a|s)}{\beta(a|s)} \right]
+$$
+
+Where $\hat{A}^{PPO}(s, a) := R(s, a) + \gamma V(s') - V(s)$
+
+This is equivalent to PPO as presented earlier in the lecture, only Q(s,a) is replaced with $\hat{A}^{PPO}(s, a)$. 
+
+### GRPO:
+$$
+J(\pi\_\theta) \approx \mathbb{E}\_{(s, a) \sim \beta} \left[ \hat{A}^{GRPO}(s, a) \frac{\pi\_\theta(a|s)}{\beta(a|s)} \right]
+$$
+
+Where $\hat{A}^{GRPO}(s, a) := \frac{r\_i - \text{mean}(\mathbf{r})}{\text{std}(\mathbf{r})}$
+
+
+
 
 ## References
 - K. Wang, *RL Finetuning*, CSE 6740 Lecture 25 slides, Georgia Tech, 12/2/2026
