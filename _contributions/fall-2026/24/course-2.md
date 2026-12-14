@@ -146,7 +146,7 @@ Consider a finite-horizon trajectory with actions at times $$t=0,\ldots,T$$ and 
 For simplicity, write the trajectory probability for deterministic rewards given a transition; with stochastic rewards, the corresponding joint transition-reward probabilities can be included in the environment factor. The probability (or density, for continuous variables) of a trajectory is
 
 $$
-\operatorname{Prob}_\theta(\tau)=\rho_0(s_0)\prod_{t=0}^{T}\left[\pi_\theta(a_t\mid s_t)P(s_{t+1}\mid s_t,a_t)\right],
+\mathrm{Prob}_\theta(\tau)=\rho_0(s_0)\prod_{t=0}^{T}\left[\pi_\theta(a_t\mid s_t)P(s_{t+1}\mid s_t,a_t)\right],
 $$
 
 where $$\rho_0$$ is the initial-state distribution. This expression separates into an environment factor and a policy factor:
@@ -155,7 +155,7 @@ $$
 \begin{aligned}
 P(\tau)&=\rho_0(s_0)\prod_{t=0}^{T}P(s_{t+1}\mid s_t,a_t),\\
 \pi_\theta(\tau)&=\prod_{t=0}^{T}\pi_\theta(a_t\mid s_t),\\
-\operatorname{Prob}_\theta(\tau)&=P(\tau)\pi_\theta(\tau).
+\mathrm{Prob}_\theta(\tau)&=P(\tau)\pi_\theta(\tau).
 \end{aligned}
 $$
 
@@ -166,15 +166,15 @@ Only the policy factor explicitly depends on the policy parameters. Here, $$P(\t
 **Step 1: Expand the expectation.** By definition of expectation, the objective can be written as an integral over possible trajectories (or a sum in the discrete case):
 
 $$
-J(\pi_\theta)=\int R(\tau)\operatorname{Prob}_\theta(\tau)\,d\tau.
+J(\pi_\theta)=\int R(\tau)\mathrm{Prob}_\theta(\tau)\,d\tau.
 $$
 
 Taking the gradient with respect to the policy parameters yields
 
 $$
 \begin{aligned}
-\nabla_\theta J(\pi_\theta)&=\nabla_\theta\int R(\tau)\operatorname{Prob}_\theta(\tau)\,d\tau\\
-&=\int R(\tau)\nabla_\theta\operatorname{Prob}_\theta(\tau)\,d\tau.
+\nabla_\theta J(\pi_\theta)&=\nabla_\theta\int R(\tau)\mathrm{Prob}_\theta(\tau)\,d\tau\\
+&=\int R(\tau)\nabla_\theta\mathrm{Prob}_\theta(\tau)\,d\tau.
 \end{aligned}
 $$
 
@@ -211,7 +211,7 @@ $$
 \nabla_\theta J(\pi_\theta)=\int R(\tau)P(\tau)\pi_\theta(\tau)\nabla_\theta\log\pi_\theta(\tau)\,d\tau.
 $$
 
-**Step 4: Recognize another expectation.** Since $$P(\tau)\pi_\theta(\tau)=\operatorname{Prob}_\theta(\tau)$$, the integral can be expressed as
+**Step 4: Recognize another expectation.** Since $$P(\tau)\pi_\theta(\tau)=\mathrm{Prob}_\theta(\tau)$$, the integral can be expressed as
 
 $$
 \nabla_\theta J(\pi_\theta)=\mathbb E_{\tau\sim\pi_\theta,P}\left[R(\tau)\nabla_\theta\log\pi_\theta(\tau)\right].
@@ -336,6 +336,7 @@ The taxonomy is not exhaustive; modern algorithms often combine multiple ideas. 
 - Lilian Weng, [Policy Gradient Algorithms](https://lilianweng.github.io/posts/2018-04-08-policy-gradient/), 2018 (policy gradients, REINFORCE, and actor-critic methods).
 - OpenAI Spinning Up, [Part 3: Intro to Policy Optimization](https://spinningup.openai.com/en/latest/spinningup/rl_intro3.html) (trajectory probability, log-derivative identity, and reward-to-go estimators).
 - OpenAI Spinning Up, [Part 2: Kinds of RL Algorithms](https://spinningup.openai.com/en/latest/spinningup/rl_intro2.html) (reinforcement learning taxonomy).
+
 
 ## AI Assistance Disclosure
 
