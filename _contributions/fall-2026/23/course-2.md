@@ -11,7 +11,7 @@ issue: 91
 ---
 ## Lecture 23, Part II: Model-free policy optimization
 
-These notes cover the second half of Lecture 23 (slides 20–35): greedy improvement on the action-value function, $$\epsilon$$-greedy exploration, SARSA, Q-learning, the difference between on-policy and off-policy learning, and how the temporal-difference methods relate to dynamic programming. Model-free policy evaluation with Monte Carlo and temporal-difference (TD) learning is in Core explanation I.
+These notes cover the second half of Lecture 23 (slides 20–36): greedy improvement on the action-value function, $$\epsilon$$-greedy exploration, SARSA, Q-learning, the difference between on-policy and off-policy learning, and how the temporal-difference methods relate to dynamic programming. Model-free policy evaluation with Monte Carlo and temporal-difference (TD) learning is in Core explanation I.
 
 ## Notation
 
@@ -314,15 +314,44 @@ The last slide places Lectures 22 and 23 in a single table. Each row is a Bellma
 
 ![Slide titled Relationship Between DP and TD. A table with three rows, for the Bellman expectation equation for V, the Bellman expectation equation for Q and the Bellman optimality equation for Q. The Full Backup (DP) column lists iterative policy evaluation, Q-policy iteration and Q-value iteration, each with a backup diagram that fans out over all successors. The Sample Backup (TD) column lists TD learning, SARSA and Q-learning, each with a single-path backup diagram.](course-2-images/dp-and-td.png)
 
-*Each TD method is the sampled counterpart of a DP method. Figure from the Lecture 23 slides (slide 35), K. Wang, CSE 6740.*
+*Each TD method is the sampled counterpart of a DP method. Figure from the Lecture 23 slides (slide 36), K. Wang, CSE 6740.*
 
 | Bellman equation | Full backup, model known | Sample backup, model-free |
 |---|---|---|
-| Expectation, $$V^\pi$$ | Iterative policy evaluation: $$V(s) \leftarrow \sum_{a} \pi(a \mid s)\left[\mathcal{R}(s,a) + \gamma \sum_{s'} \mathcal{P}(s,a,s')\,V(s')\right]$$ | TD learning: $$V(S) \leftarrow V(S) + \alpha\left(R + \gamma V(S') - V(S)\right)$$ |
-| Expectation, $$Q^\pi$$ | Q-policy iteration: $$Q(s,a) \leftarrow \mathcal{R}(s,a) + \gamma \sum_{s'} \mathcal{P}(s,a,s') \sum_{a'} \pi(a' \mid s')\,Q(s',a')$$ | SARSA: $$Q(S,A) \leftarrow Q(S,A) + \alpha\left(R + \gamma Q(S',A') - Q(S,A)\right)$$ |
-| Optimality, $$Q^\ast$$ | Q-value iteration: $$Q(s,a) \leftarrow \mathcal{R}(s,a) + \gamma \sum_{s'} \mathcal{P}(s,a,s') \max_{a'} Q(s',a')$$ | Q-learning: $$Q(S,A) \leftarrow Q(S,A) + \alpha\left(R + \gamma \max_{a'} Q(S',a') - Q(S,A)\right)$$ |
+| Expectation, $$V^\pi$$ | Iterative policy evaluation | TD learning |
+| Expectation, $$Q^\pi$$ | Q-policy iteration | SARSA |
+| Optimality, $$Q^\ast$$ | Q-value iteration | Q-learning |
 
-The three TD algorithms are the three DP algorithms with the sum over $$\mathcal{P}$$ replaced by a sample, and with a step size $$\alpha$$ that averages the samples over time.
+The updates behind each row are written out below. In each pair, the first line is the full backup and the second line is the sample backup.
+
+**Expectation equation for $$V^\pi$$:** iterative policy evaluation and TD learning.
+
+$$
+\begin{aligned}
+&V(s) \leftarrow \sum_{a} \pi(a \mid s)\left[\mathcal{R}(s,a) + \gamma \sum_{s'} \mathcal{P}(s,a,s')\,V(s')\right] \\
+&V(S) \leftarrow V(S) + \alpha\left(R + \gamma V(S') - V(S)\right)
+\end{aligned}
+$$
+
+**Expectation equation for $$Q^\pi$$:** Q-policy iteration and SARSA.
+
+$$
+\begin{aligned}
+&Q(s,a) \leftarrow \mathcal{R}(s,a) + \gamma \sum_{s'} \mathcal{P}(s,a,s') \sum_{a'} \pi(a' \mid s')\,Q(s',a') \\
+&Q(S,A) \leftarrow Q(S,A) + \alpha\left(R + \gamma Q(S',A') - Q(S,A)\right)
+\end{aligned}
+$$
+
+**Optimality equation for $$Q^\ast$$:** Q-value iteration and Q-learning.
+
+$$
+\begin{aligned}
+&Q(s,a) \leftarrow \mathcal{R}(s,a) + \gamma \sum_{s'} \mathcal{P}(s,a,s') \max_{a'} Q(s',a') \\
+&Q(S,A) \leftarrow Q(S,A) + \alpha\left(R + \gamma \max_{a'} Q(S',a') - Q(S,A)\right)
+\end{aligned}
+$$
+
+Each TD algorithm is the DP algorithm in the same row with its sums replaced by a single sampled step. All three sample the sum over $$\mathcal{P}$$. TD learning and SARSA also sample the sum over $$\pi$$, and Q-learning keeps its maximum exact. The step size $$\alpha$$ then averages the samples over time.
 
 A note on the slide: the labels of the second and third rows read "Bellman expectation equation for $$Q^\pi(s)$$" and "Bellman optimality equation for $$Q^\pi(s)$$". Based on the equations on slides 32 and 33, they refer to $$Q^\pi(s,a)$$ and $$Q^\ast(s,a)$$.
 
@@ -338,10 +367,10 @@ A note on the slide: the labels of the second and third rows read "Bellman expec
 
 ## References
 
-- K. Wang, [*Model-free RL: Q-learning and SARSA*](/Gatech-CSE6740/assets/semesters/fall-2026/lectures/23/lecture-23.pdf), CSE/ISyE 6740 Computational Data Analysis, Lecture 23, Georgia Tech, November 23, 2026, slides 20–35. All figures are from these slides.
+- K. Wang, [*Model-free RL: Q-learning and SARSA*](/Gatech-CSE6740/assets/semesters/fall-2026/lectures/23/lecture-23.pdf), CSE/ISyE 6740 Computational Data Analysis, Lecture 23, Georgia Tech, November 23, 2026, slides 20–36. All figures are from these slides.
 - R. S. Sutton and A. G. Barto, [*Reinforcement Learning: An Introduction*](http://incompleteideas.net/book/the-book-2nd.html), 2nd edition, MIT Press, 2018. Sections 4.6, 5.4, 5.5, 6.4 and 6.5, and Example 6.6.
 - C. J. C. H. Watkins and P. Dayan, "Q-learning," *Machine Learning*, 8:279–292, 1992.
 - S. Singh, T. Jaakkola, M. L. Littman and C. Szepesvári, "Convergence results for single-step on-policy reinforcement-learning algorithms," *Machine Learning*, 38:287–308, 2000.
 - D. Silver, [*UCL Course on Reinforcement Learning*](https://www.davidsilver.uk/teaching/), Lecture 5: Model-Free Control, 2015.
 
-AI assistance: Claude (Anthropic) was used to draft these notes from the lecture slides, including the explanations, the worked examples and the equation typesetting. The contributor reviewed and verified the content.
+AI assistance: Claude was used to edit these notes from the lecture slides, including the explanations, the worked examples and the equation typesetting. The contributor reviewed and verified the content.
