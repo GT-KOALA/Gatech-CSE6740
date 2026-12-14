@@ -40,7 +40,7 @@ Lecture 22 gave a loop that reaches the optimal policy when the model is known. 
 1. **Policy evaluation:** compute $$V^\pi$$ for the current policy.
 2. **Policy improvement:** replace the policy with the one that is greedy with respect to $$V^\pi$$.
 
-![Slide titled Policy Optimization. A funnel diagram alternates between policy evaluation, labelled V equals V pi, and policy improvement, labelled pi equals greedy of V, with the arrows getting shorter until they meet at V star and pi star. A thought bubble asks why this does not work in the model-free setting.](course-2-images/policy-iteration-v.png)
+<img src="https://github.com/user-attachments/assets/05903818-ca7f-4152-a5d8-968be1576c8d" alt="Slide titled Policy Optimization. A funnel diagram alternates between policy evaluation, labelled V equals V pi, and policy improvement, labelled pi equals greedy of V, with the arrows getting shorter until they meet at V star and pi star. A thought bubble asks why this does not work in the model-free setting." style="max-width: 100%; height: auto;" />
 
 *Policy iteration alternates evaluation (red arrows) and greedy improvement (blue arrows) until it reaches the optimal values and policy. Figure from the Lecture 23 slides (slide 22), K. Wang, CSE 6740.*
 
@@ -53,7 +53,7 @@ $$
 
 The right-hand side contains $$\mathcal{R}$$ and $$\mathcal{P}$$, which a model-free agent does not have. The function $$V^\pi$$ says how good each state is. To rank actions, the agent also has to know which states each action leads to and what reward it gives on the way, and that information is the model. So model-free evaluation of $$V^\pi$$ succeeds, and the improvement step then has nothing to work with.
 
-![Slide titled Greedy Algorithm over Value Function. The greedy action is the argmax over a of Q pi of s and a, which equals the argmax of R of s and a plus gamma times the sum over s prime of P of s, a, s prime times V pi of s prime. The symbols R and P are highlighted in red, and a thought bubble asks what is wrong here.](course-2-images/greedy-over-v.png)
+<img src="https://github.com/user-attachments/assets/bf21d212-31ea-4e46-86b4-b70630a95011" alt="Slide titled Greedy Algorithm over Value Function. The greedy action is the argmax over a of Q pi of s and a, which equals the argmax of R of s and a plus gamma times the sum over s prime of P of s, a, s prime times V pi of s prime. The symbols R and P are highlighted in red, and a thought bubble asks what is wrong here." style="max-width: 100%; height: auto;" />
 
 *The greedy step written in terms of $$V^\pi$$ needs the reward and transition functions, highlighted in red. Figure from the Lecture 23 slides (slide 23), K. Wang, CSE 6740.*
 
@@ -67,7 +67,7 @@ $$
 
 The one-step look-ahead through $$\mathcal{R}$$ and $$\mathcal{P}$$ is already contained in each $$Q$$ value, so improvement becomes a table lookup. The remaining work is to estimate $$Q^\pi$$ from samples. Both estimators from Core explanation I carry over, with the pair $$(S_t, A_t)$$ in the place of the state $$S_t$$.
 
-![Slide titled Greedy Algorithm over Q-function. If we know the Q function, we do not need the transition P and reward R to run the greedy algorithm. A tree of states and actions is shown, with a short path highlighted in red and labelled TD learning, and a long path that reaches a terminal state highlighted in yellow and labelled Monte-Carlo.](course-2-images/greedy-over-q.png)
+<img src="https://github.com/user-attachments/assets/f99dd138-fcca-4fdf-8b50-688caa2351e8" alt="Slide titled Greedy Algorithm over Q-function. If we know the Q function, we do not need the transition P and reward R to run the greedy algorithm. A tree of states and actions is shown, with a short path highlighted in red and labelled TD learning, and a long path that reaches a terminal state highlighted in yellow and labelled Monte-Carlo." style="max-width: 100%; height: auto;" />
 
 *Greedy improvement on $$Q$$ needs no model. Monte Carlo follows one sampled path to a terminal state, and TD looks one step ahead. Figure from the Lecture 23 slides (slide 24), K. Wang, CSE 6740.*
 
@@ -111,7 +111,7 @@ $$
 
 The quantity $$R_t + \gamma\,Q(S_{t+1}, A_{t+1})$$ is called the TD target, and the term in parentheses is the TD error. Using an estimate inside the target is called bootstrapping. It introduces some bias, because the estimate may be wrong, and it lowers the variance, because only one random step enters the target. It also lets the agent update after every step, without waiting for the episode to end.
 
-![Slide titled Q-function Policy Evaluation. The Monte-Carlo update moves Q of S t and A t toward the return G t. The temporal difference update moves Q of S t and A t toward R t plus gamma times Q of S t plus 1 and A t plus 1.](course-2-images/q-evaluation-mc-td.png)
+<img src="https://github.com/user-attachments/assets/d2322ca6-89e0-4e38-9bb5-ee252d3d6873" alt="Slide titled Q-function Policy Evaluation. The Monte-Carlo update moves Q of S t and A t toward the return G t. The temporal difference update moves Q of S t and A t toward R t plus gamma times Q of S t plus 1 and A t plus 1." style="max-width: 100%; height: auto;" />
 
 *The Monte Carlo update (blue) and the TD update (red) for the action-value function. Figure from the Lecture 23 slides (slide 25), K. Wang, CSE 6740.*
 
@@ -181,7 +181,7 @@ So far each round estimated $$Q^\pi$$ accurately before improving the policy. In
 
 The evaluation step can be cut short: do a few updates of $$Q$$, or only one, and then improve the policy immediately. The policy is improved more often and the process reaches $$Q^\ast$$ and $$\pi^\ast$$ sooner. Lecture 22 made the same change in the model-based setting, where value iteration is policy iteration with the evaluation step reduced to a single sweep. Sutton and Barto call the general pattern generalized policy iteration (Section 4.6).
 
-![Slide titled Practical Policy Evaluation. In practice we do not need to run the policy evaluation until it converges, which increases the policy improvement frequency and accelerates the convergence. In the funnel diagram the evaluation arrows stop before reaching the upper line.](course-2-images/partial-evaluation.png)
+<img src="https://github.com/user-attachments/assets/190f5440-af49-4d2e-8bb1-f88ae789c461" alt="Slide titled Practical Policy Evaluation. In practice we do not need to run the policy evaluation until it converges, which increases the policy improvement frequency and accelerates the convergence. In the funnel diagram the evaluation arrows stop before reaching the upper line." style="max-width: 100%; height: auto;" />
 
 *With partial evaluation the red evaluation arrows stop before they reach the line $$Q = Q^\pi$$, and improvement starts from there. Figure from the Lecture 23 slides (slide 31), K. Wang, CSE 6740.*
 
@@ -210,7 +210,7 @@ $$
 
 The name lists the quantities that a single update uses: $$S, A, R, S', A'$$. The pseudocode has no separate improvement step. The policy is defined as $$\epsilon$$-greedy on the current table, so it improves as soon as the table changes.
 
-![Slide titled SARSA Algorithm (On-Policy). The algorithm samples steps S, A, R, S prime, A prime by the policy pi, updates Q of S and A toward R plus gamma times Q of S prime and A prime, and improves the policy by epsilon-greedy of Q. A box on the right shows the Bellman expectation equation.](course-2-images/sarsa.png)
+<img src="https://github.com/user-attachments/assets/fc48abdd-5582-409b-a61b-7ea15be649a8" alt="Slide titled SARSA Algorithm (On-Policy). The algorithm samples steps S, A, R, S prime, A prime by the policy pi, updates Q of S and A toward R plus gamma times Q of S prime and A prime, and improves the policy by epsilon-greedy of Q. A box on the right shows the Bellman expectation equation." style="max-width: 100%; height: auto;" />
 
 *The SARSA algorithm, with the Bellman expectation equation that its target samples. Figure from the Lecture 23 slides (slide 32), K. Wang, CSE 6740.*
 
@@ -255,7 +255,7 @@ For each episode:
 
 The update needs only $$S, A, R, S'$$. The next action is not part of it, and the agent chooses that action afterwards with the $$\epsilon$$-greedy rule.
 
-![Slide titled Q-learning Algorithm (Off-Policy). A more commonly used variant replaces Q of S prime and A prime by the maximum over a prime of Q of S prime and a prime. The algorithm samples steps S, A, R, S prime by the policy pi, applies the update with the max, and improves the policy by epsilon-greedy of Q. A box on the right shows the Bellman optimality equation.](course-2-images/q-learning.png)
+<img src="https://github.com/user-attachments/assets/49d9daef-822a-46bf-95d8-e77a9fae5fb4" alt="Slide titled Q-learning Algorithm (Off-Policy). A more commonly used variant replaces Q of S prime and A prime by the maximum over a prime of Q of S prime and a prime. The algorithm samples steps S, A, R, S prime by the policy pi, applies the update with the max, and improves the policy by epsilon-greedy of Q. A box on the right shows the Bellman optimality equation." style="max-width: 100%; height: auto;" />
 
 *The Q-learning algorithm, with the Bellman optimality equation that its target samples. Figure from the Lecture 23 slides (slide 33), K. Wang, CSE 6740.*
 
@@ -289,7 +289,7 @@ Two policies are involved in learning. The behavior policy chooses the actions a
 - **On-policy:** the two are the same. SARSA acts with the $$\epsilon$$-greedy policy, and its target uses $$A'$$, which was drawn from that policy as well. It learns the value of the policy it is running, including its exploration.
 - **Off-policy:** the two differ. Q-learning acts with the $$\epsilon$$-greedy policy, and its target uses $$\max_{a'}$$, which is what the greedy policy would do. It learns the value of the greedy policy while following a different one.
 
-![Slide titled On-Policy v.s. Off-Policy. On the left, the SARSA update and a backup diagram that goes from S to A to S prime to A prime, with both actions chosen by pi. On the right, the Q-learning update and a backup diagram in which the last step fans out to all actions at S prime and takes the max.](course-2-images/on-policy-off-policy.png)
+<img src="https://github.com/user-attachments/assets/920811f3-cac5-4e01-a090-f2c5c7fd956b" alt="Slide titled On-Policy v.s. Off-Policy. On the left, the SARSA update and a backup diagram that goes from S to A to S prime to A prime, with both actions chosen by pi. On the right, the Q-learning update and a backup diagram in which the last step fans out to all actions at S prime and takes the max." style="max-width: 100%; height: auto;" />
 
 *Backup diagrams for SARSA (left) and Q-learning (right). SARSA backs up from the action that $$\pi$$ took, and Q-learning backs up from the best action. Figure from the Lecture 23 slides (slide 34), K. Wang, CSE 6740.*
 
@@ -312,7 +312,7 @@ The last slide places Lectures 22 and 23 in a single table. Each row is a Bellma
 - **Full backup (DP):** use the model to average over every possible next step.
 - **Sample backup (TD):** take an observed step and use it in the place of the average.
 
-![Slide titled Relationship Between DP and TD. A table with three rows, for the Bellman expectation equation for V, the Bellman expectation equation for Q and the Bellman optimality equation for Q. The Full Backup (DP) column lists iterative policy evaluation, Q-policy iteration and Q-value iteration, each with a backup diagram that fans out over all successors. The Sample Backup (TD) column lists TD learning, SARSA and Q-learning, each with a single-path backup diagram.](course-2-images/dp-and-td.png)
+<img src="https://github.com/user-attachments/assets/b3e0114c-195d-4e45-97e2-6d582d08d50f" alt="Slide titled Relationship Between DP and TD. A table with three rows, for the Bellman expectation equation for V, the Bellman expectation equation for Q and the Bellman optimality equation for Q. The Full Backup (DP) column lists iterative policy evaluation, Q-policy iteration and Q-value iteration, each with a backup diagram that fans out over all successors. The Sample Backup (TD) column lists TD learning, SARSA and Q-learning, each with a single-path backup diagram." style="max-width: 100%; height: auto;" />
 
 *Each TD method is the sampled counterpart of a DP method. Figure from the Lecture 23 slides (slide 36), K. Wang, CSE 6740.*
 
