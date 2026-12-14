@@ -89,7 +89,7 @@ Importance sampling provides a possible solution.
 
 Importance sampling is a technique that allows us to estimate an expectation under one probability distribution using samples drawn from another distribution.
 
-Suppose we want to calculate the expectation of a function under a target distribution $p(x)$, but our available samples are drawn from another distribution $q(x)$.
+Suppose we want to calculate the expectation of a function under a target distribution $$p(x)$$, but our available samples are drawn from another distribution $$q(x)$$.
 
 By the definition of expectation:
 
@@ -99,7 +99,7 @@ $$
 \int f(x)p(x)\,dx
 $$
 
-By multiplying and dividing the integrand by $q(x)$, we obtain:
+By multiplying and dividing the integrand by $$q(x)$$, we obtain:
 
 $$
 \begin{aligned}
@@ -114,7 +114,7 @@ f(x)\frac{p(x)}{q(x)}
 \end{aligned}
 $$
 
-This identity requires a support condition: $q(x)>0$ wherever $p(x)>0$. If some outcome has positive probability under the target but zero probability under $q$, that outcome never appears in our samples, so the ratio $p(x)/q(x)$ cannot recover its contribution.
+This identity requires a support condition: $$q(x)>0$$ wherever $$p(x)>0$$. If some outcome has positive probability under the target but zero probability under $$q$$, that outcome never appears in our samples, so the ratio $$p(x)/q(x)$$ cannot recover its contribution.
 
 The probability ratio is called the **importance weight**:
 
@@ -128,8 +128,8 @@ Instead of collecting new samples from the target distribution, we can reuse exi
 
 In reinforcement learning, we introduce two policies:
 
-- **Behavior policy** $\beta(a|s)$: the old policy that generated the available training samples.
-- **Target policy** $\pi_\theta(a|s)$: the current policy that we want to optimize.
+- **Behavior policy** $$\beta(a\mid s)$$: the old policy that generated the available training samples.
+- **Target policy** $$\pi_\theta(a\mid s)$$: the current policy that we want to optimize.
 
 The original policy gradient is:
 
@@ -263,7 +263,7 @@ $$
 
 A ratio of 1 means that the new and old policies assign the same probability to the sampled action.
 
-We introduce a hyperparameter $\epsilon$ and define a clipping function:
+We introduce a hyperparameter $$\epsilon$$ and define a clipping function:
 
 $$
 \operatorname{clip}(r,1-\epsilon,1+\epsilon)
@@ -487,6 +487,3 @@ The main takeaway is that importance sampling allows us to reuse experience, whi
 ## AI Assistance Disclosure
 
 ChatGPT was used to assist with writing mathematical derivations in LaTex format, and general formatting. The overall structure was developed by the student based on the understanding of the lecture.
-
-
-
