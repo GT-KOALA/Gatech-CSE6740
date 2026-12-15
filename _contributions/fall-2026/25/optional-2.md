@@ -148,12 +148,12 @@ The IPO optimum is $\pi^\ast(y_1)=\sigma(0.5/\beta)$, while DPO converges to $\p
 | IPO $\pi^\ast(y_1)$ | 0.993 | 0.881 | 0.731 | 0.622 | 0.562 |
 | DPO limit | 1 | 1 | 1 | 1 | 1 |
 
-I checked this by running gradient descent on the sampled losses for a single pair (two logits, uniform reference). IPO converged to $h=\frac{1}{2\beta}$ and matched the table. DPO's $h$ kept growing the whole time I ran it.
+I checked this by running gradient descent on the sampled losses for a single pair (two logits, uniform reference). IPO converged to $h=\frac{1}{2\beta}$ and matched the table. DPO's $h$ kept growing the whole time I ran it (code in Appendix A).
 
-**Three-action experiments [2, Section 5.4].** The paper uses actions $\{y_a,y_b,y_c\}$ with a softmax policy trained by Adam, averaged over 10 seeds.
+**Three-action experiments [2, Sections 5.3–5.4].** The paper uses actions $\{y_a,y_b,y_c\}$ with a softmax policy trained by Adam, averaged over 10 seeds.
 
 - With a total ordering, $\mathcal{D}_1=\{y_a\succ y_b,\ y_b\succ y_c,\ y_a\succ y_c\}$, DPO becomes deterministic for every $\beta$, while IPO stays close to $\pi_{\text{ref}}$ when $\beta$ is large.
-- The second experiment is about an action that never wins in the data. DPO pushes its probability to zero regardless of $\beta$, while IPO lowers it gradually, depending on $\beta$. One thing I noticed is that the dataset printed for this case, $\mathcal{D}_3=\{(y_a,y_b),(y_b,y_a)\}$, never includes $y_c$ at all. With softmax logits, $h_\pi(y_a,y_b)$ depends only on $s_a-s_b$, so as printed, neither loss gives $y_c$'s logit any gradient. Its probability can still change through the softmax normalization if minibatch noise pushes $$s_a$$ and $$s_b$$ apart, but that would also make $$y_a$$ and $$y_b$$ unequal, while the plots show both near 0.5. When I simulated the printed setup (softmax, Adam with learning rate 0.01, minibatches of 9, 10 seeds), $\pi(y_c)$ stayed near 1/3 for both methods. The paper's description of this experiment seems incomplete, so I would rely on the general claim rather than this exact setup.
+- The second experiment (Section 5.3, Figure 2) is about an action that never wins in the data. DPO pushes its probability to zero regardless of $\beta$, while IPO lowers it gradually, depending on $\beta$. One thing I noticed is that the dataset printed for this case, $\mathcal{D}_3=\{(y_a,y_b),(y_b,y_a)\}$, never includes $y_c$ at all. With softmax logits, $h_\pi(y_a,y_b)$ depends only on $s_a-s_b$, so as printed, neither loss gives $y_c$'s logit any gradient. Its probability can still change through the softmax normalization if minibatch noise pushes $s_a$ and $s_b$ apart, but that would also make $y_a$ and $y_b$ unequal, while the plots show both near 0.5. When I simulated the printed setup (softmax, Adam with learning rate 0.01, minibatches of 9, 10 seeds), $\pi(y_c)$ stayed near 1/3 for both methods (code in Appendix B). The paper's description of this experiment seems incomplete, so I would rely on the general claim rather than this exact setup.
 
 **What they don't show.** These are tiny tabular bandits with no prompts, no neural networks and no real human data. They show that IPO's regularization works as the theory predicts. They do not show that IPO produces better language models than DPO or RLHF, and the only empirical baseline is DPO. The authors say these experiments are sufficient to show that IPO is better suited to sampled preferences. I see them more as a check of the theory. The authors include scaling to LLM training on human preference data as future work [2, Section 6].
 
@@ -163,6 +163,144 @@ I checked this by running gradient descent on the sampled losses for a single pa
 - The choice of $\Psi$ decides whether the KL term survives near-deterministic preferences. An unbounded $\Psi$ (log-odds, as in RLHF and DPO) can override it. A bounded one (identity, as in IPO) cannot.
 - In the RLHF pipeline from the lecture, the reward model's imperfection is actually helpful: underfitting keeps reward gaps finite, so the KL term keeps the policy near the reference. The paper's analysis doesn't model this directly.
 - IPO keeps DPO's practical advantage of no reward model and no sampling during training. It changes only the loss on $h_\pi$, from logistic to squared error.
+
+## Appendix: Simulation Code
+
+### A. Two-action example (Section 7)
+
+```python
+import numpy as np
+
+BETAS = [0.1, 0.25, 0.5, 1.0, 2.0]
+LR = 0.05
+STEPS = 20_000
+GRAD_TOL = 1e-10
+THEORY_TOL = 1e-4
+
+
+def sigmoid(z):
+    return 1 / (1 + np.exp(-z))
+
+
+def softmax(x):
+    e = np.exp(x - x.max())
+    return e / e.sum()
+
+
+def grad_wrt_h(h, beta, method):
+    """Derivative of the loss with respect to the margin h."""
+    if method == "IPO":
+        return 2 * (h - 1 / (2 * beta))
+    if method == "DPO":
+        return -beta * (1 - sigmoid(beta * h))
+    raise ValueError(method)
+
+
+def train(beta, method, lr, steps):
+    theta = np.zeros(2)
+    for step in range(steps):
+        h = theta[0] - theta[1]
+        g = grad_wrt_h(h, beta, method)
+        if abs(g) < GRAD_TOL:
+            return theta, step, True
+        # dh/dtheta = [1, -1], so chain rule gives [g, -g]
+        theta -= lr * np.array([g, -g])
+    return theta, step, False
+
+def ipo_theory(beta):
+    return sigmoid(1 / (2 * beta))
+
+def run_checks(beta, lr, steps):
+    """Sanity checks: IPO matches theory, DPO keeps growing with more steps."""
+    theta, _, _ = train(beta, "IPO", lr, steps)
+    p = softmax(theta)[0]
+    assert abs(p - ipo_theory(beta)) < THEORY_TOL, (
+        f"IPO off theory at beta={beta}: got {p:.6f}, expected {ipo_theory(beta):.6f}"
+    )
+
+    theta_short, _, _ = train(beta, "DPO", lr, steps)
+    theta_long, _, _ = train(beta, "DPO", lr, 2 * steps)
+    h_short = theta_short[0] - theta_short[1]
+    h_long = theta_long[0] - theta_long[1]
+    assert h_long > h_short, f"DPO margin should keep growing at beta={beta}"
+
+
+def main():
+    results = []
+    for beta in BETAS:
+        for method in ["IPO", "DPO"]:
+            theta, steps_taken, converged = train(beta, method, LR, STEPS)
+            p = softmax(theta)
+            h = theta[0] - theta[1]
+            results.append((beta, method, p, h, steps_taken, converged))
+            theory = f"  theory={ipo_theory(beta):.4f}" if method == "IPO" else ""
+            print(f"beta={beta:<5} {method}: pi(y1)={p[0]:.4f}  h={h:7.3f}  \n steps={steps_taken:<6} converged={converged}{theory}")
+
+        run_checks(beta, LR, STEPS)
+    return results
+
+
+if __name__ == "__main__":
+    main()
+
+```
+
+### B. $\mathcal{D}_3$ with minibatches (Section 7)
+
+```python
+import numpy as np
+
+def sigmoid(z):
+    return 1 / (1 + np.exp(-z))
+
+def softmax(x):
+    e = np.exp(x - x.max())
+    return e / e.sum()
+
+# D3 = {(a, b), (b, a)}
+pairs = np.array([[0, 1],
+                 [1, 0]])
+
+# pairs = np.array([[0, 1], [1, 0], [0, 2], [1, 2]])
+
+
+def run(method, beta, seed, steps=12000, lr=0.01, batch_size=9):
+    rng = np.random.default_rng(seed)
+    logits = np.zeros(3)                     # scores for a, b, c
+    m, v = np.zeros(3), np.zeros(3)          # Adam moment estimates
+
+    for t in range(1, steps + 1):
+        # sample a batch of (winner, loser) pairs
+        batch = pairs[rng.integers(0, len(pairs), batch_size)]
+        winners, losers = batch[:, 0], batch[:, 1]
+        margin = logits[winners] - logits[losers]
+
+        # d(loss)/d(margin) for each pair
+        if method == "dpo":   # loss = -log sigmoid(beta * margin)
+            d_margin = -beta * (1 - sigmoid(beta * margin))
+        else:                 # ipo: loss = (margin - 1/(2*beta))^2
+            d_margin = 2 * (margin - 1 / (2 * beta))
+
+        # margin goes up with the winner and down with the loser,
+        # so the winner gets +d_margin and the loser gets -d_margin
+        grad = (np.bincount(winners, d_margin, minlength=3)
+                - np.bincount(losers, d_margin, minlength=3)) / batch_size
+
+        # Adam update
+        m = 0.9 * m + 0.1 * grad
+        v = 0.999 * v + 0.001 * grad**2
+        m_hat = m / (1 - 0.9**t)
+        v_hat = v / (1 - 0.999**t)
+        logits -= lr * m_hat / (np.sqrt(v_hat) + 1e-8)
+
+    return softmax(logits)
+
+
+for method in ["dpo", "ipo"]:
+    for beta in [0.1, 0.5, 1.0]:
+        policies = np.array([run(method, beta, seed) for seed in range(10)])
+        print(method, beta, "mean pi(a,b,c):", policies.mean(axis=0).round(3))
+```
  
 ### References
  
@@ -170,6 +308,5 @@ I checked this by running gradient descent on the sampled losses for a single pa
 2. Mohammad Gheshlaghi Azar, Mark Rowland, Bilal Piot, Daniel Guo, Daniele Calandriello, Michal Valko, and Rémi Munos. *A General Theoretical Paradigm to Understand Learning from Human Preferences*, AISTATS 2024 (PMLR 238). [arXiv:2310.12036](https://arxiv.org/abs/2310.12036).
 3. Rafael Rafailov, Archit Sharma, Eric Mitchell, Stefano Ermon, Christopher D. Manning, and Chelsea Finn. *Direct Preference Optimization: Your Language Model is Secretly a Reward Model*, NeurIPS 2023. [arXiv:2305.18290](https://arxiv.org/abs/2305.18290).
 4. Long Ouyang et al. *Training Language Models to Follow Instructions with Human Feedback*, NeurIPS 2022. [arXiv:2203.02155](https://arxiv.org/abs/2203.02155).
-5. Claude. AI assistant used for revising and the two-action simulation.
  
-*AI assistance: I used Claude for formatting, revisions, and to write the two-action simulation code in Section 7.
+*AI assistance: I used Claude for formatting, revisions, and to write the D3 and two-action simulation code in the appendix.*
