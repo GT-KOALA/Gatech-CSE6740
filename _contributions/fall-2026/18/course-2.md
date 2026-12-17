@@ -36,7 +36,7 @@ where $$\hat{w}_t$$ is the token chosen from $$y_t$$. Generation stops at an end
 
 - The same network is applied at every step to get $$h_t$$ from $$h_{t-1}$$ and $$x_t$$.
 - The outputs are computed from the hidden states.
-- Gradients are unstable for long sequences: they vanish if the eigenvalues of $$W_h$$ are below 1 ($$W_h^T \to 0$$) and explode if they are above 1 ($$W_h^T \to \infty$$).
+- Gradients are unstable for long sequences. Repeated multiplication by $$W_h$$ can shrink or amplify gradients: eigenvalue magnitudes below 1 tend to make them vanish ($$W_h^T \to 0$$), and eigenvalue magnitudes above 1 may lead to exploding gradients ($$W_h^T \to \infty$$), depending also on the activation derivatives.
 
 To see why, take a 1-D RNN, $$h_t = \tanh(w h_{t-1} + u x_t + b)$$. Going back one step multiplies the gradient by $$(1 - h_t^2)\,w$$, so going back $$T$$ steps multiplies it by
 
@@ -50,7 +50,7 @@ The tanh derivative $$1 - h_t^2$$ is at most 1, so the size of this is at most $
 - $$w = 0.9$$: $$0.9^{20} \approx 0.12$$.
 - $$w = 1.5$$: $$1.5^{20} \approx 3300$$, which can blow up if the tanh units are not saturated.
 
-For a matrix $$W_h$$ the same thing happens along its eigenvector directions.
+For a matrix $$W_h$$, the eigenvalue magnitudes play the role of $$|w|$$: repeated multiplication can shrink or amplify the gradient along the eigenvector directions, but whether it actually explodes also depends on the tanh derivatives at each step.
 
 ### 1.3 RNN unit with stacked inputs (slide 21)
 
