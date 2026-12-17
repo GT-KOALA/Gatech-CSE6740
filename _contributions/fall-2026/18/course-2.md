@@ -44,13 +44,13 @@ $$
 \frac{\partial h_T}{\partial h_0} = \prod_{t=1}^{T} (1 - h_t^2)\, w .
 $$
 
-The tanh derivative $$1 - h_t^2$$ is at most 1, so the size of this is at most $$|w|^T$$. With $$T = 20$$:
+The tanh derivative $$1 - h_t^2$$ is at most 1, so the size of this is at most $$\lvert w\rvert^T$$. With $$T = 20$$:
 
 - $$w = 0.5$$: $$0.5^{20} \approx 9.5 \times 10^{-7}$$, so almost nothing reaches step 0.
 - $$w = 0.9$$: $$0.9^{20} \approx 0.12$$.
 - $$w = 1.5$$: $$1.5^{20} \approx 3300$$, which can blow up if the tanh units are not saturated.
 
-For a matrix $$W_h$$, the eigenvalue magnitudes play the role of $$|w|$$: repeated multiplication can shrink or amplify the gradient along the eigenvector directions, but whether it actually explodes also depends on the tanh derivatives at each step.
+For a matrix $$W_h$$, the eigenvalue magnitudes play the role of $$\lvert w\rvert$$: repeated multiplication can shrink or amplify the gradient along the eigenvector directions, but whether it actually explodes also depends on the tanh derivatives at each step.
 
 ### 1.3 RNN unit with stacked inputs (slide 21)
 
